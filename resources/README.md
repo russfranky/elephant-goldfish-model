@@ -10,6 +10,8 @@ instead of maintaining separate summaries of their requirements.
 - [Implementation readiness standard](document_standards/implementation-readiness-standard.md)
 - [Re-implementation standard](document_standards/re-implementation-standard.md)
 - [Zoom-out standard](document_standards/zoom-out-standard.md)
+- [Target User persona](../agents/target_user.md) with soul/memory
+  templates in [`docs/users/_template/`](../docs/users/_template/)
 
 For installation, usage, and design rationale, see the
 [documentation index](../docs/index.md). Workflow definitions live in
