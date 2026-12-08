@@ -6,3 +6,9 @@ venv/
 .pytest_cache/
 eval_results/
 .DS_Store
+
+# Real segment soul/memory never in git, templates only
+docs/users/*/SOUL.md
+docs/users/*/MEMORY.md
+!docs/users/_template/SOUL.md
+!docs/users/_template/MEMORY.md
