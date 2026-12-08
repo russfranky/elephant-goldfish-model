@@ -1,5 +1,7 @@
 # Target User Goldfish
 
+Usage guide: [../target_user.md](../target_user.md)
+
 One new Goldfish. It acts as the target user.
 
 ## What it is
