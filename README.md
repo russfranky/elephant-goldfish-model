@@ -127,6 +127,18 @@ See the [workflow guide](docs/getting_started.md) for the full process, includin
 
 Goldfish reviews require fresh subagent contexts. If your agent cannot create them, EGM stops the review. A review does not replace tests or human judgment. See [supported environments and verification limits](docs/harnesses.md#support-status--contributing-other-harnesses).
 
+## Target User Goldfish (fork)
+
+Target User Goldfish is an opt-in reviewer that walks your user-facing surface as one modeled user segment. It reports where that user stalls, distrusts, or leaves.
+
+It is advisory only. Severity is capped at Advisory Major, Advisory Nit, or VALIDATE. It never blocks a merge and is not in the default review stages.
+
+Note: `target_user` is available in this fork only. The install commands in this README point to `google/elephant-goldfish-model` upstream, which does not include it. Check out this fork and use its `agents/` and `skills/` files.
+
+Usage guide: [docs/target_user.md](docs/target_user.md)
+
+Design doc: [docs/designs/target_user_goldfish.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/target_user_goldfish.md)
+
 ## Choose a skill
 
 You can use each skill when you need it. You do not have to follow the full sequence.
