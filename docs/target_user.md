@@ -1,0 +1,131 @@
+# Target User Goldfish
+
+## What it is
+
+Target User Goldfish is an opt-in reviewer agent. It reviews the user-facing surface of a change as one modeled user segment, with conditioned fresh eyes. Not naive. Not expert.
+
+An Expert Goldfish asks: is this spec clear and buildable? Target User asks: does this specific user understand it, trust it, finish the core task, and have a reason to return? It reports where that user stalls, distrusts, or leaves. It does not design fixes.
+
+It is a model, not a person. It never claims to be human.
+
+### When to use it
+
+- Before shipping a new user-facing surface (BRAINSTORM mode).
+- Reviewing a shipped or staged surface for stall, distrust, or quit points (REVIEW mode).
+- When you have a concrete segment with a real SOUL.md and MEMORY.md pair.
+
+### When not to use it
+
+- Not a substitute for real users.
+- Not a default reviewer. It is not in the default review stages.
+- Not for code correctness, architecture, or spec buildability. Use other Goldfish for those.
+
+## Fork note
+
+Target User is available in the russfranky fork only. The README install commands point to `google/elephant-goldfish-model` upstream, which does not include `target_user`. To use it, check out this fork and use its `agents/` and `skills/` files.
+
+## Create a segment pair
+
+Target User needs exactly one segment pair per segment:
+
+- `SOUL.md`: why they care, what they trust, when they quit, proof demanded.
+- `MEMORY.md`: encounter-only. Prior tools, what hurt, last session. Never team rationale, roadmap, or prior review output.
+
+Copy the templates:
+
+```sh
+mkdir -p docs/users/<segment>
+cp docs/users/_template/SOUL.md docs/users/<segment>/SOUL.md
+cp docs/users/_template/MEMORY.md docs/users/<segment>/MEMORY.md
+```
+
+Fill guidance:
+
+- SOUL.md: describe the segment's motivations and trust boundaries. Proof demanded is what evidence they need before a trust ask.
+- MEMORY.md: only what this user encountered. No internal reasoning. No roadmap. No past review findings.
+- Demographics never imply competence, literacy, or risk tolerance. Behavior claims need evidence in the pair.
+
+Privacy and gitignore:
+
+- Real pairs stay out of git. `.gitignore` covers `docs/users/*/SOUL.md` and `MEMORY.md` except `_template`.
+- Never upload raw pairs.
+- Reports use the segment label only.
+
+## Run a review
+
+Run Target User through the `egm-review-loop` skill. Use a fresh subagent context, same as other Goldfish.
+
+Worked example input:
+
+```text
+TargetFile: src/onboarding/SignupFlow.tsx
+SemanticTarget: full file
+Reviewers: target_user, comprehension
+Standards: none for either reviewer (no document standard exists for target_user; the persona file agents/target_user.md is the standard)
+GoldfishContext:
+  - src/onboarding/SignupFlow.tsx
+  - docs/users/indie-dev/SOUL.md
+  - docs/users/indie-dev/MEMORY.md
+```
+
+Notes:
+
+- Reviewer shortnames map to `agents/{name}.md`.
+- There is no document standard for `target_user`. The persona file is the standard.
+- GoldfishContext for a target_user run should name the user surface file(s) plus the segment SOUL.md and MEMORY.md paths.
+- Target User reviews only the user-facing surface a real user would see.
+
+Modes:
+
+- BRAINSTORM: walks a proposed surface before it ships.
+- REVIEW: walks a shipped or staged surface.
+
+Audit vectors, in order:
+
+1. First 60 seconds.
+2. Core task completion.
+3. Trust asks (signup, payment, permission, data). Judged against SOUL boundaries. Never completed. No real signup or payment.
+4. Stall and quit points.
+5. Reason to return.
+
+## Read the output
+
+Output format:
+
+- Segment label.
+- Paraphrase.
+- First-60-seconds read.
+- Trust ledger table: ask, SOUL boundary, proof demanded, proof shown, verdict (met/unmet).
+- Findings, one per line: `[SEVERITY] classification (stall, distrust, or leave) | verbatim surface cite | memory cite or none | what the segment does next`.
+- Verdict: continue or churn, with the single strongest reason.
+
+Findings cite surface text verbatim. Memory citations must exact-match MEMORY.md or the finding is withdrawn.
+
+Example finding line (invented for illustration only):
+
+```text
+[Advisory Major] stall | "Connect your billing account to continue" | none | user hesitates and reads the rest of the page before deciding
+```
+
+Elephant answers each finding: accept, reject with reason, or promote to VALIDATE.
+
+## Limits
+
+- Advisory only. Severity is capped at Advisory Major, Advisory Nit, or VALIDATE. Never Blocker. Never gates a merge.
+- Max 5 Advisory Major findings per session.
+- Evidence is honest but limited. Two pre-registered runs, same model in all arms, blind judged, rubric written before outputs were read. The segment was a developer using an AI coding assistant to write specs.
+- Four unique Target findings were human-confirmed real across two surfaces, passing a cumulative 3-finding gate set before the runs.
+- Noise caveat: per-run increment over noise is unproven. Target unique findings equaled the no-persona noise arm in both runs.
+- MEMORY was encounter background only and remains unproven until live sessions with a swapped-memory control.
+- Kill criteria exist in the design doc.
+
+## Stop conditions
+
+- Missing segment pair: the reviewer reports `MISSING SEGMENT PAIR` and stops. It never improvises a segment.
+- No user surface specified: the reviewer reports `UNSPECIFIED USER SURFACE` and stops.
+
+## Links
+
+- Design doc: [designs/target_user_goldfish.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/target_user_goldfish.md)
+- Persona: [agents/target_user.md](../agents/target_user.md)
+- Templates: [users/_template/SOUL.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/users/_template/SOUL.md) and [users/_template/MEMORY.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/users/_template/MEMORY.md)
