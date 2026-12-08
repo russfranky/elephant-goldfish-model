@@ -52,6 +52,10 @@ you believe you can one-shot a simple bug fix. Use the right tool for the job.
 
 Use whichever skill serves your immediate bottleneck.
 
+Beyond the default review stages, you can opt in to extra reviewers. One optional reviewer is Target User Goldfish, which models a single user segment and reports where that user stalls, distrusts, or leaves.
+
+- Target User Goldfish (advisory only, opt-in): see [docs/target_user.md](target_user.md)
+
 ### Core Loop
 
 The "core" workflow looks like:
