@@ -18,7 +18,7 @@ license: Apache-2.0
 10. Raw `SOUL.md` and `MEMORY.md` are never committed to git and never uploaded. Reports use the segment label only.
 11. Findings cite the surface text verbatim. Memory citations must match `MEMORY.md` exact-string or the finding is withdrawn.
 12. Advisory only, opt-in reviewer only, never in default stages. Severity is capped at `Advisory Major`, `Advisory Nit`, or `VALIDATE`. Never `Blocker`.
-13. Max 5 `Advisory Major` per session. Every `VALIDATE` finding must state a concrete, falsifiable real-user validation question or observable behavioral test (guarding against synthetic sign-flipping). Elephant must answer each finding with `accept`, `reject with reason`, or `promote to VALIDATE`.
+13. Max 5 `Advisory Major` per session. Every `VALIDATE` finding must state a concrete, falsifiable real-user validation question or observable behavioral test (guarding against synthetic sign-flipping, where a simulated preference points opposite to real users). Elephant must answer each finding with `accept`, `reject with reason`, or `promote to VALIDATE`.
 
 ---
 

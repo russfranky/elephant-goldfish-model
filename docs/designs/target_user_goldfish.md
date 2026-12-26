@@ -66,6 +66,12 @@ is an analogy, not a mechanism.
 
 ## Deferred
 
-Adapters and packaging sync, site pages, README role table, live app
-sessions, brainstorm lens, stage placement, upstream issue. Each
-reopens with data, not enthusiasm.
+Reopened for privacy and packaging correctness (no new adapter or default-stage expansion):
+fail-closed `.gitignore`, OpenCode private-user exclusion, `docs/users/_template/*.md`
+packaging parity in `scripts/pack_plugin.py`, offline `scripts/validate_segment.py`, and
+explicit non-blocking adjudication rules in `egm-review-loop` and `egm-resolve`.
+
+Still deferred pending real segment data: Claude/OpenCode/Cursor/Copilot adapter
+registration for `target_user` (for example `.claude-plugin/agents/target_user.md`),
+site pages, README role table, live app sessions, brainstorm lens, default stage
+placement, and upstream issue. Each reopens with data, not enthusiasm.

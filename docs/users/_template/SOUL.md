@@ -1,6 +1,6 @@
 # SOUL.md Template
 
-Note: copy this file per segment to docs/users/<segment>/SOUL.md. Keep real copies out of git; commit this template only.
+Note: copy this file per segment (for example docs/users/my-segment/SOUL.md). Keep real copies out of git; commit this template only.
 
 ## Segment label
 <short label used in reports>

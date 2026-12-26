@@ -85,10 +85,15 @@ Apply these rules:
     that the reviewer is wrong.
 
 **Target User Advisory Findings (`egm-target-user`)**:
-*   For findings from `egm-target-user` (`Advisory Major`, `Advisory Nit`, or
-    `VALIDATE`), answer each with `accept`, `reject with reason`, or
-    `promote to VALIDATE` (stating a concrete, falsifiable real-user validation
-    question or observable behavioral test).
+*   Map each `egm-target-user` response into the Step 2–4 categories above so
+    `Auto accept` and `Interactive breakdown` behave deterministically:
+    *   `accept` -> `PROPOSE FIX` (included in `Auto accept` when a concrete
+        edit is proposed).
+    *   `reject with reason` -> `CONTEST` (checkable document/code evidence) or
+        `DECLINE` (advisory Nit declined).
+    *   `promote to VALIDATE` -> `ESCALATE` (include a concrete, falsifiable
+        real-user validation question or observable behavioral test; never
+        auto-applied).
 *   Never escalate an advisory finding from `egm-target-user` to `Blocker`.
 
 ### Step 3: Report Fixes
@@ -105,7 +110,7 @@ using your file-writing tool. Use this layout:
 ## Prioritized Findings & AI Suggestions
 
 {{range findings, ordered by Severity}}
-### [Issue 1] [`[ReviewerPersona]`] - Severity: [Blocker | Major | Nit]
+### [Issue 1] [`[ReviewerPersona]`] - Severity: [Blocker | Major | Nit | Advisory Major | Advisory Nit | VALIDATE]
 *   **Affected Scope:** [Lines Start-End]([RelativePath]#L[Start]-L[End]) ([Sub-header])
 *   **Discrepancy Description:** [copied from FindingsList]
 *   **Rationale:** [copied from FindingsList]

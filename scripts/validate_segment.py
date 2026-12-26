@@ -12,9 +12,12 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 import dataclasses
+import errno
 import json
+import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 
 MAX_FILE_BYTES = 1_048_576  # 1 MiB cap per file to keep validation bounded.
@@ -43,7 +46,12 @@ REQUIRED_MEMORY_SECTIONS: tuple[str, ...] = (
     "Provenance",
 )
 
-PLACEHOLDER_RE = re.compile(r"<[^<>\r\n]+>")
+# Match template placeholders like <short label> or <YYYY-MM-DD>, ignoring
+# HTML comments (<!-- ... -->), autolinks (<https://...>), and math (< 2s > 5).
+PLACEHOLDER_RE = re.compile(
+    r"<(?!\s|!--|https?://|mailto:)[^<>\r\n]*[^\s<>]>"
+)
+HTML_COMMENT_RE = re.compile(r"<!--.*?-->")
 
 CONTAMINATION_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -66,7 +74,7 @@ CONTAMINATION_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 HEADER_RE = re.compile(r"^##\s+(.+?)\s*$")
-FENCE_RE = re.compile(r"^\s*```")
+FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -95,12 +103,34 @@ class ValidationResult:
         }
 
 
+def _update_fence_state(
+    line: str, active_fence: tuple[str, int] | None
+) -> tuple[bool, tuple[str, int] | None]:
+    """Track CommonMark fenced code blocks with matched char and length."""
+    match = FENCE_OPEN_RE.match(line)
+    if active_fence is None:
+        if match:
+            marker, info = match.group(1), match.group(2)
+            # Backtick fence info strings cannot contain backticks.
+            if marker[0] == "`" and "`" in info:
+                return False, None
+            return True, (marker[0], len(marker))
+        return False, None
+    fence_char, fence_len = active_fence
+    if match:
+        marker, rest = match.group(1), match.group(2)
+        if marker[0] == fence_char and len(marker) >= fence_len and not rest.strip():
+            return True, None
+    return True, active_fence
+
+
 def _read_bounded_utf8(
     segment_root: Path,
     filename: str,
     findings: list[ValidationFinding],
 ) -> str | None:
     path = segment_root / filename
+    # Pre-check is_symlink() for platforms without os.O_NOFOLLOW (e.g. Windows).
     if path.is_symlink():
         findings.append(
             ValidationFinding(
@@ -111,49 +141,103 @@ def _read_bounded_utf8(
             )
         )
         return None
-    if not path.exists():
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_BINARY", 0)
+    )
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", -1)}:
+            findings.append(
+                ValidationFinding(
+                    file=filename,
+                    line=0,
+                    category="symlink_rejected",
+                    message=f"{filename} must be a regular file, not a symlink",
+                )
+            )
+        elif exc.errno == errno.ENOENT:
+            findings.append(
+                ValidationFinding(
+                    file=filename,
+                    line=0,
+                    category="missing_file",
+                    message=f"Required file {filename} is missing",
+                )
+            )
+        else:
+            findings.append(
+                ValidationFinding(
+                    file=filename,
+                    line=0,
+                    category="read_error",
+                    message=f"Could not open {filename}: {exc.strerror or exc}",
+                )
+            )
+        return None
+
+    try:
+        handle = os.fdopen(fd, "rb")
+    except OSError as exc:
+        os.close(fd)
         findings.append(
             ValidationFinding(
                 file=filename,
                 line=0,
-                category="missing_file",
-                message=f"Required file {filename} is missing",
+                category="read_error",
+                message=f"Could not read {filename}: {exc.strerror or exc}",
             )
         )
         return None
-    resolved = path.resolve()
-    if not resolved.is_relative_to(segment_root):
+
+    try:
+        with handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                findings.append(
+                    ValidationFinding(
+                        file=filename,
+                        line=0,
+                        category="not_a_file",
+                        message=f"{filename} must be a regular file",
+                    )
+                )
+                return None
+            if info.st_size == 0:
+                findings.append(
+                    ValidationFinding(
+                        file=filename,
+                        line=0,
+                        category="empty_file",
+                        message=f"{filename} is empty",
+                    )
+                )
+                return None
+            if info.st_size > MAX_FILE_BYTES:
+                findings.append(
+                    ValidationFinding(
+                        file=filename,
+                        line=0,
+                        category="file_too_large",
+                        message=f"{filename} exceeds {MAX_FILE_BYTES}-byte limit",
+                    )
+                )
+                return None
+            raw = handle.read(MAX_FILE_BYTES + 1)
+    except OSError as exc:
         findings.append(
             ValidationFinding(
                 file=filename,
                 line=0,
-                category="path_escape",
-                message=f"{filename} resolves outside segment directory",
+                category="read_error",
+                message=f"Could not read {filename}: {exc.strerror or exc}",
             )
         )
         return None
-    if not path.is_file():
-        findings.append(
-            ValidationFinding(
-                file=filename,
-                line=0,
-                category="not_a_file",
-                message=f"{filename} must be a regular file",
-            )
-        )
-        return None
-    size = path.stat().st_size
-    if size == 0:
-        findings.append(
-            ValidationFinding(
-                file=filename,
-                line=0,
-                category="empty_file",
-                message=f"{filename} is empty",
-            )
-        )
-        return None
-    if size > MAX_FILE_BYTES:
+
+    if len(raw) > MAX_FILE_BYTES:
         findings.append(
             ValidationFinding(
                 file=filename,
@@ -163,10 +247,19 @@ def _read_bounded_utf8(
             )
         )
         return None
+    if not raw:
+        findings.append(
+            ValidationFinding(
+                file=filename,
+                line=0,
+                category="empty_file",
+                message=f"{filename} is empty",
+            )
+        )
+        return None
     try:
-        raw = path.read_bytes()
         text = raw.decode("utf-8")
-    except (OSError, UnicodeDecodeError):
+    except UnicodeDecodeError:
         findings.append(
             ValidationFinding(
                 file=filename,
@@ -195,25 +288,39 @@ def _check_sections(
     required: Sequence[str],
     findings: list[ValidationFinding],
 ) -> None:
-    present: set[str] = set()
-    in_fence = False
+    sections_has_body: dict[str, bool] = {}
+    current_section: str | None = None
+    fence: tuple[str, int] | None = None
     for line in text.splitlines():
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
-            continue
+        in_fence, fence = _update_fence_state(line, fence)
         if in_fence:
+            if current_section is not None and line.strip():
+                sections_has_body[current_section] = True
             continue
         match = HEADER_RE.match(line)
         if match:
-            present.add(match.group(1).strip().lower())
+            current_section = match.group(1).strip().lower()
+            sections_has_body.setdefault(current_section, False)
+        elif current_section is not None and line.strip():
+            sections_has_body[current_section] = True
     for section in required:
-        if section.lower() not in present:
+        key = section.lower()
+        if key not in sections_has_body:
             findings.append(
                 ValidationFinding(
                     file=filename,
                     line=0,
                     category="missing_section",
                     message=f"Missing required section '## {section}'",
+                )
+            )
+        elif not sections_has_body[key]:
+            findings.append(
+                ValidationFinding(
+                    file=filename,
+                    line=0,
+                    category="empty_section",
+                    message=f"Section '## {section}' has no content",
                 )
             )
 
@@ -223,14 +330,13 @@ def _check_placeholders(
     text: str,
     findings: list[ValidationFinding],
 ) -> None:
-    in_fence = False
+    fence: tuple[str, int] | None = None
     for lineno, line in enumerate(text.splitlines(), start=1):
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
-            continue
+        in_fence, fence = _update_fence_state(line, fence)
         if in_fence:
             continue
-        if PLACEHOLDER_RE.search(line):
+        cleaned = HTML_COMMENT_RE.sub("", line)
+        if PLACEHOLDER_RE.search(cleaned):
             findings.append(
                 ValidationFinding(
                     file=filename,
@@ -247,18 +353,12 @@ def _check_memory_contamination(
     allow_template: bool,
     findings: list[ValidationFinding],
 ) -> None:
-    in_fence = False
+    """Scan all MEMORY.md lines (including fences and headings) for contamination."""
     seen_first_section = False
     for lineno, line in enumerate(text.splitlines(), start=1):
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
         if HEADER_RE.match(line):
             seen_first_section = True
-            continue
-        if allow_template and not seen_first_section:
+        elif allow_template and not seen_first_section:
             continue
         for category, pattern in CONTAMINATION_RULES:
             if pattern.search(line):
@@ -272,13 +372,21 @@ def _check_memory_contamination(
                 )
 
 
+def _is_repo_template_dir(segment_root: Path) -> bool:
+    return (
+        segment_root.name == "_template"
+        and segment_root.parent.name == "users"
+        and segment_root.parent.parent.name == "docs"
+    )
+
+
 def _check_git_safety(
     segment_root: Path,
     *,
     allow_template: bool,
     findings: list[ValidationFinding],
 ) -> None:
-    if allow_template and segment_root.name == "_template":
+    if allow_template and _is_repo_template_dir(segment_root):
         return
     try:
         top = subprocess.run(
@@ -288,9 +396,27 @@ def _check_git_safety(
             timeout=5,
             check=False,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        findings.append(
+            ValidationFinding(
+                file=".",
+                line=0,
+                category="git_check_failed",
+                message=f"Could not run git safety check: {exc}",
+            )
+        )
         return
     if top.returncode != 0:
+        if "not a git repository" in (top.stderr or "").lower():
+            return
+        findings.append(
+            ValidationFinding(
+                file=".",
+                line=0,
+                category="git_check_failed",
+                message=f"git rev-parse failed with exit code {top.returncode}",
+            )
+        )
         return
     repo_root = Path(top.stdout.strip()).resolve()
     for filename in ("SOUL.md", "MEMORY.md"):
@@ -298,13 +424,24 @@ def _check_git_safety(
         if not target.exists() and not target.is_symlink():
             continue
         rel = target.relative_to(repo_root).as_posix()
-        tracked = subprocess.run(
-            ["git", "-C", str(repo_root), "ls-files", "--error-unmatch", "--", rel],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
+        try:
+            tracked = subprocess.run(
+                ["git", "-C", str(repo_root), "ls-files", "--error-unmatch", "--", rel],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            findings.append(
+                ValidationFinding(
+                    file=filename,
+                    line=0,
+                    category="git_check_failed",
+                    message=f"Could not check git tracking state: {exc}",
+                )
+            )
+            continue
         if tracked.returncode == 0:
             findings.append(
                 ValidationFinding(
@@ -315,20 +452,50 @@ def _check_git_safety(
                 )
             )
             continue
-        ignored = subprocess.run(
-            ["git", "-C", str(repo_root), "check-ignore", "-q", "--", rel],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-        if ignored.returncode != 0:
+        if tracked.returncode != 1:
+            findings.append(
+                ValidationFinding(
+                    file=filename,
+                    line=0,
+                    category="git_check_failed",
+                    message=f"git ls-files failed with exit code {tracked.returncode}",
+                )
+            )
+            continue
+        try:
+            ignored = subprocess.run(
+                ["git", "-C", str(repo_root), "check-ignore", "-q", "--", rel],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            findings.append(
+                ValidationFinding(
+                    file=filename,
+                    line=0,
+                    category="git_check_failed",
+                    message=f"Could not check .gitignore state: {exc}",
+                )
+            )
+            continue
+        if ignored.returncode == 1:
             findings.append(
                 ValidationFinding(
                     file=filename,
                     line=0,
                     category="git_not_ignored",
                     message=f"{filename} is not ignored by .gitignore",
+                )
+            )
+        elif ignored.returncode != 0:
+            findings.append(
+                ValidationFinding(
+                    file=filename,
+                    line=0,
+                    category="git_check_failed",
+                    message=f"git check-ignore failed with exit code {ignored.returncode}",
                 )
             )
 
@@ -341,6 +508,20 @@ def validate_segment(
 ) -> ValidationResult:
     """Validate a Target User segment directory containing SOUL.md and MEMORY.md."""
     findings: list[ValidationFinding] = []
+    # Check symlink before exists() so dangling symlinks report invalid_directory.
+    if segment_dir.is_symlink():
+        return ValidationResult(
+            segment_dir=segment_dir.name or str(segment_dir),
+            ok=False,
+            findings=(
+                ValidationFinding(
+                    file=".",
+                    line=0,
+                    category="invalid_directory",
+                    message="Segment path must be a regular directory, not a symlink",
+                ),
+            ),
+        )
     if not segment_dir.exists():
         return ValidationResult(
             segment_dir=segment_dir.name or str(segment_dir),
@@ -354,7 +535,7 @@ def validate_segment(
                 ),
             ),
         )
-    if segment_dir.is_symlink() or not segment_dir.is_dir():
+    if not segment_dir.is_dir():
         return ValidationResult(
             segment_dir=segment_dir.name or str(segment_dir),
             ok=False,

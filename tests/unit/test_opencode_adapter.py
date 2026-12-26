@@ -33,7 +33,10 @@ def test_install_preserves_resources_and_native_contract(tmp_path: Path) -> None
     for directory in ("skills", "agents", "resources", "docs"):
         for source in (ROOT / directory).rglob("*"):
             if source.is_file():
-                assert (Path("bundle") / source.relative_to(ROOT)).as_posix() in identity["sha256"]
+                rel = source.relative_to(ROOT)
+                if len(rel.parts) >= 3 and rel.parts[:2] == ("docs", "users") and rel.parts[2] != "_template":
+                    continue
+                assert (Path("bundle") / rel).as_posix() in identity["sha256"]
 
     assert config["default_agent"] == "egm"
     assert config["autoupdate"] is False

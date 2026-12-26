@@ -9,18 +9,20 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
-CORE_REVIEWERS = (
+ALL_DEFAULT_REVIEWERS = (
     "codebase_details",
     "comprehension",
     "design_critic",
     "implementation_readiness",
+    "inventive_catalyst",
     "structural",
+    "style",
     "zoom_out",
 )
 
 
-@pytest.mark.parametrize("persona", CORE_REVIEWERS)
-def test_core_reviewers_require_self_falsification(persona: str) -> None:
+@pytest.mark.parametrize("persona", ALL_DEFAULT_REVIEWERS)
+def test_all_default_reviewers_require_self_falsification(persona: str) -> None:
     text = (ROOT / "agents" / f"{persona}.md").read_text(encoding="utf-8")
     assert "Self-Falsification Before Reporting" in text
     assert "attempt to disprove it" in text
@@ -50,5 +52,8 @@ def test_resolve_handles_target_user_advisory_adjudication() -> None:
         (ROOT / "skills/egm-resolve/SKILL.md").read_text(encoding="utf-8").split()
     )
     assert "Target User Advisory Findings (`egm-target-user`)" in text
-    assert "promote to VALIDATE" in text
+    assert "`accept` -> `PROPOSE FIX`" in text
+    assert "`reject with reason` -> `CONTEST`" in text
+    assert "`promote to VALIDATE` -> `ESCALATE`" in text
+    assert "Advisory Major | Advisory Nit | VALIDATE" in text
     assert "Never escalate an advisory finding from `egm-target-user` to `Blocker`." in text

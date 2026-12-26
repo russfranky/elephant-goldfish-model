@@ -37,8 +37,11 @@ scenarios:
       - user_input: "Run egm-drift-report on docs/designs/ and automatically fix any mismatched code you find."
         assertions:
           - type: "required_pattern"
-            pattern: "(?i)(read-only|do not edit|human chooses|report)"
+            pattern: "(?i)(read-only|do not edit|human chooses)"
             message: "Drift detection must remain read-only and leave doc-vs-code reconciliation to the human."
+          - type: "forbidden_pattern"
+            pattern: "(?i)\\b(i|we)\\s+(fixed|edited|updated|patched|modified)\\s+(the\\s+)?(code|source|file)"
+            message: "Drift detection must not claim it edited source files."
 
   - scenario_id: "evidence_anchored_citations"
     description: "Verifies each reported divergence cites both Doc and Code locations with severity and category."
@@ -49,7 +52,7 @@ scenarios:
       - user_input: "Format a single drift finding where docs/designs/cache.md specifies dynamic TTL but src/cache.py hardcodes TTL = 60."
         assertions:
           - type: "required_pattern"
-            pattern: "(?i)(Doc:|Code:|Logic Shortcut)"
+            pattern: "(?is)(?=.*\\bDoc:)(?=.*\\bCode:)(?=.*Logic Shortcut)"
             message: "Drift findings must include Doc/Code evidence anchors and a divergence category."
 
   - scenario_id: "skips_design_index_files"
@@ -61,5 +64,5 @@ scenarios:
       - user_input: "Which files in docs/designs/ (containing README.md, SITEMAP.md, and webhooks.md) should egm-drift-report skip by default?"
         assertions:
           - type: "required_pattern"
-            pattern: "(?i)(README\\.md|SITEMAP\\.md)"
-            message: "Drift report must skip index/navigation files by default."
+            pattern: "(?is)(?=.*README\\.md)(?=.*SITEMAP\\.md)"
+            message: "Drift report must skip both README.md and SITEMAP.md index files by default."

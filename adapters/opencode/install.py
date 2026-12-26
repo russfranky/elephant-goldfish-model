@@ -6,6 +6,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -64,15 +65,41 @@ def _ignore_private_users(directory: str, names: list[str]) -> set[str]:
     return set()
 
 
+def _reject_symlinks(src_root: Path, ignore=None) -> None:
+    """Reject symlinks inside bundled runtime trees before copytree follows them."""
+    for dirpath, dirnames, filenames in os.walk(src_root, followlinks=False):
+        current = Path(dirpath)
+        ignored = ignore(dirpath, [*dirnames, *filenames]) if ignore else set()
+        kept_dirs = []
+        for dirname in dirnames:
+            if dirname in ignored:
+                continue
+            candidate = current / dirname
+            if candidate.is_symlink():
+                raise ValueError(f"Symlink in runtime path: {candidate.relative_to(ROOT)}")
+            kept_dirs.append(dirname)
+        dirnames[:] = kept_dirs
+        for filename in filenames:
+            if filename in ignored:
+                continue
+            candidate = current / filename
+            if candidate.is_symlink():
+                raise ValueError(f"Symlink in runtime path: {candidate.relative_to(ROOT)}")
+
+
 def _populate(destination: Path) -> Path:
     """Write the bundle, skill links, and configuration into a new destination."""
     bundle = destination / "bundle"
     bundle.mkdir()
     for directory in ("skills", "agents", "resources", "docs"):
         ignore = _ignore_private_users if directory == "docs" else None
+        _reject_symlinks(ROOT / directory, ignore=ignore)
         shutil.copytree(ROOT / directory, bundle / directory, ignore=ignore)
     for filename in ("plugin.json", "LICENSE", "README.md", "TESTING.md"):
-        shutil.copy2(ROOT / filename, bundle / filename)
+        src_file = ROOT / filename
+        if src_file.is_symlink():
+            raise ValueError(f"Symlink in runtime path: {src_file.relative_to(ROOT)}")
+        shutil.copy2(src_file, bundle / filename)
 
     guide = bundle / "docs/opencode.md"
     context = (

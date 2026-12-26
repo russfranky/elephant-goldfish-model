@@ -1,6 +1,6 @@
 # MEMORY.md Template
 
-Rules:
+Rules (delete this block when copying for a real segment):
 - Encounter-only: what this segment met and did. Never team rationale, roadmap, or prior review output (for example: internal decisions, OKRs, sprint backlogs, PR/Goldfish review comments, or Blocker/Advisory verdicts).
 - Demographics appear only where evidence links them to behavior.
 - Append-only; edit nothing above the latest entry.
