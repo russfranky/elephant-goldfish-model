@@ -28,6 +28,7 @@ import dataclasses
 import fnmatch
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -312,22 +313,43 @@ def load_repo_config(config_path: pathlib.Path) -> RepoReviewConfig:
   except ImportError:
     return _parse_config_stdlib(raw)
 
-  parsed = yaml.safe_load(raw) or {}
-  code_review = parsed.get("code_review") or {}
-  opened = code_review.get("pull_request_opened") or {}
-  raw_patterns = parsed.get("ignore_patterns") or []
-  patterns = tuple(str(p).strip() for p in raw_patterns if str(p).strip())
-  try:
-    max_comments = max(
-        1, int(code_review.get("max_review_comments", DEFAULT_MAX_COMMENTS))
-    )
-  except (TypeError, ValueError):
+  parsed = yaml.safe_load(raw)
+  if not isinstance(parsed, Mapping):
+    return RepoReviewConfig()
+  raw_code_review = parsed.get("code_review")
+  code_review = raw_code_review if isinstance(raw_code_review, Mapping) else {}
+  raw_opened = code_review.get("pull_request_opened")
+  opened = raw_opened if isinstance(raw_opened, Mapping) else {}
+  raw_patterns = parsed.get("ignore_patterns")
+  if isinstance(raw_patterns, Sequence) and not isinstance(raw_patterns, (str, bytes)):
+    patterns = tuple(str(p).strip() for p in raw_patterns if str(p).strip())
+  else:
+    patterns = ()
+  raw_max = code_review.get("max_review_comments", DEFAULT_MAX_COMMENTS)
+  if isinstance(raw_max, bool) or (isinstance(raw_max, float) and not math.isfinite(raw_max)):
     max_comments = DEFAULT_MAX_COMMENTS
+  else:
+    try:
+      max_comments = max(1, int(raw_max))
+    except (TypeError, ValueError, OverflowError):
+      max_comments = DEFAULT_MAX_COMMENTS
   return RepoReviewConfig(
       ignore_patterns=patterns,
       max_review_comments=max_comments,
       include_drafts=_parse_bool_scalar(opened.get("include_drafts", False)),
   )
+
+
+def _safe_nonneg_int(value: Any) -> int:
+  if isinstance(value, bool):
+    return 0
+  if isinstance(value, int):
+    return max(0, value)
+  if isinstance(value, str):
+    stripped = value.strip()
+    if stripped.isdigit():
+      return int(stripped)
+  return 0
 
 
 def is_ignored_path(path: str, patterns: Sequence[str]) -> bool:
@@ -352,6 +374,14 @@ def _is_bot_actor(actor: Mapping[str, Any] | None) -> bool:
   return str(actor.get("type") or "") == "Bot" or login in BOT_AUTHORS
 
 
+def _is_trusted_marker_author(entry: Mapping[str, Any]) -> bool:
+  user = entry.get("user") or entry.get("author")
+  if _is_bot_actor(user if isinstance(user, Mapping) else None):
+    return True
+  assoc = str(entry.get("author_association") or "").upper()
+  return assoc in TRUSTED_REVIEW_ASSOCIATIONS
+
+
 def _is_trusted_human_reviewer(
     entry: Mapping[str, Any], *, pr_author: str
 ) -> bool:
@@ -373,7 +403,7 @@ def classify_review_depth(files: Sequence[Mapping[str, Any]]) -> str:
 
   for file_info in files:
     filename = str(file_info.get("filename", ""))
-    changes = int(file_info.get("changes", 0))
+    changes = _safe_nonneg_int(file_info.get("changes"))
     is_test = filename.startswith("tests/") or filename.endswith("_test.py")
     if not is_test:
       total_non_test_changes += changes
@@ -767,11 +797,14 @@ def evaluate_sweep_gate(
           False, f"SKIP_ALREADY_REVIEWED_BY_HUMAN:{reviewer}"
       )
     body = str(review.get("body") or "")
-    for match in SHA_MARKER_RE.finditer(body):
-      if head_sha and match.group(1) == head_sha and not force_manual:
-        return GateDecision(False, f"SKIP_SHA_ALREADY_REVIEWED:{head_sha}")
+    if _is_trusted_marker_author(review):
+      for match in SHA_MARKER_RE.finditer(body):
+        if head_sha and match.group(1) == head_sha and not force_manual:
+          return GateDecision(False, f"SKIP_SHA_ALREADY_REVIEWED:{head_sha}")
 
   for comment in issue_comments:
+    if not _is_trusted_marker_author(comment):
+      continue
     body = str(comment.get("body") or "")
     for match in SHA_MARKER_RE.finditer(body):
       if head_sha and match.group(1) == head_sha and not force_manual:
@@ -839,7 +872,7 @@ def build_diff_context(
   for file_info in sorted(files, key=_diff_sort_key):
     filename = str(file_info.get("filename", "")).strip()
     status = str(file_info.get("status", "modified"))
-    changes = int(file_info.get("changes", 0))
+    changes = _safe_nonneg_int(file_info.get("changes"))
     if not filename:
       continue
     if is_ignored_path(filename, ignore_patterns):
@@ -950,7 +983,7 @@ def format_inline_comment_body(item: Mapping[str, Any]) -> str:
     text += f" {fix}."
   suggestion = str(item.get("suggestion", "")).strip("\n")
   suggestion_lines = suggestion.splitlines() if suggestion else []
-  if suggestion and len(suggestion_lines) <= 5:
+  if suggestion and len(suggestion_lines) <= 5 and "```" not in suggestion:
     text += f"\n\n```suggestion\n{suggestion}\n```"
   return text
 
@@ -1331,11 +1364,23 @@ def _github_paginate(endpoint: str, token: str, max_pages: int = 5) -> list[Any]
       items.extend(data)
     next_url = None
     link_header = headers.get("Link") or headers.get("link") or ""
+    base_parsed = urllib.parse.urlparse(GITHUB_API_BASE)
     for part in link_header.split(","):
       if 'rel="next"' in part:
         match = re.search(r"<([^>]+)>", part)
         if match:
-          next_url = match.group(1)
+          candidate = match.group(1)
+          cand_parsed = urllib.parse.urlparse(candidate)
+          if (
+              cand_parsed.scheme != base_parsed.scheme
+              or cand_parsed.netloc != base_parsed.netloc
+              or cand_parsed.username is not None
+              or cand_parsed.password is not None
+          ):
+            raise RuntimeError(
+                f"Refusing off-origin pagination Link URL: {candidate}"
+            )
+          next_url = candidate
     url = next_url
   return items
 

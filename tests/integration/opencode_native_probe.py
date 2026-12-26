@@ -90,13 +90,17 @@ class MockProvider(BaseHTTPRequestHandler):
         }
 
 
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f'Non-standard JSON constant rejected: {token}')
+
+
 def parse_jsonl(raw: str) -> list[dict[str, Any]]:
     """Parse JSONL strictly on literal LF so Unicode separators inside strings stay intact."""
     records: list[dict[str, Any]] = []
     for raw_line in raw.split('\n'):
         line = raw_line[:-1] if raw_line.endswith('\r') else raw_line
         if line.strip():
-            obj = json.loads(line)
+            obj = json.loads(line, parse_constant=_reject_json_constant)
             if not isinstance(obj, dict):
                 raise ValueError(
                     f'Expected JSON object line in trace, got {type(obj).__name__}'

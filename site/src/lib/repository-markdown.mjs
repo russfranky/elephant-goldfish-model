@@ -9,8 +9,13 @@ export function repoSlugFromRoot(repoRoot = root) {
   try {
     const manifest = JSON.parse(readFileSync(join(repoRoot, 'plugin.json'), 'utf8'));
     const repoUrl = typeof manifest?.repository === 'string' ? manifest.repository : '';
-    const match = /^https:\/\/github\.com\/([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(repoUrl);
-    if (match) return match[1];
+    const match = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/.exec(repoUrl);
+    if (match) {
+      const [, owner, repo] = match;
+      if (owner !== '.' && owner !== '..' && repo !== '.' && repo !== '..' && !owner.includes('..') && !repo.includes('..')) {
+        return `${owner}/${repo}`;
+      }
+    }
   } catch {
     // Fall back when a synthetic repoRoot has no readable plugin.json.
   }
@@ -23,6 +28,9 @@ function escapesRoot(baseDir, targetPath) {
 }
 
 export function repositoryLink(url, file, image = false, repoRoot = root) {
+  if (/^[a-z]:/i.test(url)) {
+    throw new Error(`Repository reference must not be an absolute Windows path: ${url} in ${file}`);
+  }
   if (/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(url) || /[\[\]]/.test(url)) return url;
   if (url.includes('\0')) {
     throw new Error(`Repository reference contains a null byte: ${url} in ${file}`);

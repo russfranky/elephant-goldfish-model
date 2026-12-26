@@ -112,51 +112,103 @@ def _has_raw_symlink_component(root: Path, raw_path: Path) -> bool:
 
 
 def _iter_markdown_links(line: str) -> list[tuple[int, str, tuple[int, int], str]]:
-  """Parse Markdown links [label](dest [title]) handling balanced parens and titles."""
+  """Parse Markdown links [label](dest [title]) in O(N) with balanced brackets/parens."""
   results: list[tuple[int, str, tuple[int, int], str]] = []
-  idx = 0
   n = len(line)
+  if "[" not in line or "](" not in line or ")" not in line:
+    return results
+
+  match_bracket: dict[int, int] = {}
+  bracket_stack: list[int] = []
+  match_paren: dict[int, int] = {}
+  paren_stack: list[int] = []
+  for pos, ch in enumerate(line):
+    if ch == "[":
+      bracket_stack.append(pos)
+    elif ch == "]" and bracket_stack:
+      match_bracket[bracket_stack.pop()] = pos
+    elif ch == "(":
+      paren_stack.append(pos)
+    elif ch == ")" and paren_stack:
+      match_paren[paren_stack.pop()] = pos
+
+  last_rparen = line.rfind(")")
+  last_gt = line.rfind(">")
+  last_space = max(line.rfind(" "), line.rfind("\t"))
+  last_quote = {q: line.rfind(q) for q in ('"', "'", ")")}
+
+  idx = 0
   while idx < n:
     open_bracket = line.find("[", idx)
     if open_bracket == -1:
       break
-    close_bracket = line.find("]", open_bracket + 1)
-    if close_bracket == -1:
-      break
-    if close_bracket + 1 >= n or line[close_bracket + 1] != "(":
+    close_bracket = match_bracket.get(open_bracket)
+    if (
+        close_bracket is None
+        or close_bracket + 1 >= n
+        or line[close_bracket + 1] != "("
+    ):
       idx = open_bracket + 1
       continue
-    pos = close_bracket + 2
+    open_paren = close_bracket + 1
+    if open_paren >= last_rparen:
+      break
+    pos = open_paren + 1
     while pos < n and line[pos] in " \t":
       pos += 1
     if pos >= n:
       break
     if line[pos] == "<":
+      if pos >= last_gt:
+        idx = open_bracket + 1
+        continue
       close_angle = line.find(">", pos + 1)
       if close_angle == -1:
         idx = open_bracket + 1
         continue
       dest = line[pos + 1 : close_angle]
       end_scan = close_angle + 1
-      while end_scan < n and line[end_scan] != ")":
+      if end_scan >= last_rparen:
+        idx = open_bracket + 1
+        continue
+      while end_scan < n and line[end_scan] in " \t":
         end_scan += 1
-      if end_scan >= n:
+      if end_scan < n and line[end_scan] in ('"', "'", "("):
+        quote = ")" if line[end_scan] == "(" else line[end_scan]
+        if end_scan >= last_quote[quote]:
+          idx = open_bracket + 1
+          continue
+        end_quote = line.find(quote, end_scan + 1)
+        if end_quote == -1:
+          idx = open_bracket + 1
+          continue
+        end_scan = end_quote + 1
+        while end_scan < n and line[end_scan] in " \t":
+          end_scan += 1
+      if end_scan >= n or line[end_scan] != ")":
         idx = open_bracket + 1
         continue
     else:
+      if open_paren not in match_paren and pos > last_space:
+        idx = open_bracket + 1
+        continue
       dest_start = pos
-      depth = 0
+      valid = True
       while pos < n:
         ch = line[pos]
         if ch == "(":
-          depth += 1
-        elif ch == ")":
-          if depth == 0:
+          close_nested = match_paren.get(pos)
+          if close_nested is None:
+            valid = False
             break
-          depth -= 1
-        elif ch in " \t" and depth == 0:
+          pos = close_nested + 1
+          continue
+        if ch == ")" or ch in " \t":
           break
         pos += 1
+      if not valid:
+        idx = open_bracket + 1
+        continue
       dest = line[dest_start:pos]
       end_scan = pos
       if pos < n and line[pos] in " \t":
@@ -164,6 +216,9 @@ def _iter_markdown_links(line: str) -> list[tuple[int, str, tuple[int, int], str
           end_scan += 1
         if end_scan < n and line[end_scan] in ('"', "'", "("):
           quote = ")" if line[end_scan] == "(" else line[end_scan]
+          if end_scan >= last_quote[quote]:
+            idx = open_bracket + 1
+            continue
           end_quote = line.find(quote, end_scan + 1)
           if end_quote == -1:
             idx = open_bracket + 1
@@ -233,7 +288,7 @@ def _read_text_bounded(path: Path, root: Path) -> str:
       )
 
   try:
-    return raw.decode("utf-8", errors="strict")
+    return raw.decode("utf-8", errors="strict").removeprefix("\ufeff")
   except UnicodeDecodeError as exc:
     raise UnsafeInputError(f"Invalid UTF-8 in {rel.as_posix()}: {exc}") from exc
 
@@ -407,7 +462,28 @@ def _verify_line_and_symbol(
   if line_range is None and symbol is None:
     return
 
-  lines = cache.get_lines(target_path)
+  try:
+    lines = cache.get_lines(target_path)
+  except UnsafeInputError as exc:
+    if "Invalid UTF-8" in str(exc):
+      if line_range is not None:
+        add_finding(
+            doc_rel,
+            lineno,
+            "Out-of-Bounds Line Range",
+            display_target,
+            "Referenced target file is binary or not valid UTF-8 text.",
+        )
+      elif symbol is not None:
+        add_finding(
+            doc_rel,
+            lineno,
+            "Missing Symbol at Anchor",
+            symbol_target,
+            "Referenced target file is binary or not valid UTF-8 text.",
+        )
+      return
+    raise
   total_lines = len(lines)
 
   if line_range is not None:
@@ -450,6 +526,7 @@ def _verify_line_and_symbol(
 def _iter_target_docs(
     root: Path,
     targets: Sequence[Path],
+    raw_root: Path | None = None,
 ) -> tuple[list[Path], list[str]]:
   docs: list[Path] = []
   seen: set[Path] = set()
@@ -467,7 +544,17 @@ def _iter_target_docs(
     docs.append(norm)
 
   for raw_target in targets:
-    candidate = raw_target if raw_target.is_absolute() else (root / raw_target)
+    if raw_target.is_absolute():
+      candidate = raw_target
+      if raw_root is not None:
+        norm_raw = Path(os.path.normpath(str(raw_target)))
+        try:
+          rel_from_raw = norm_raw.relative_to(raw_root)
+          candidate = root / rel_from_raw
+        except ValueError:
+          pass
+    else:
+      candidate = root / raw_target
     if _has_raw_symlink_component(root, candidate):
       raise UnsafeInputError(f"Refusing symlink in target path: {raw_target}")
     norm = Path(os.path.normpath(str(candidate)))
@@ -507,13 +594,14 @@ def scan_drift(
     root_prefixes: Sequence[str] = (),
 ) -> dict[str, object]:
   """Run deterministic drift checks and return a structured report dict."""
+  raw_root = Path(os.path.normpath(str(repo_root.absolute())))
   root = repo_root.resolve()
   if not root.is_dir():
     raise UnsafeInputError(f"Repository root is not a directory: {repo_root}")
 
   prefixes = _discover_prefixes(root, root_prefixes)
   skip_section_set = {_normalize_heading(name) for name in skip_sections if name.strip()}
-  docs, skipped_files = _iter_target_docs(root, targets)
+  docs, skipped_files = _iter_target_docs(root, targets, raw_root=raw_root)
   cache = _BoundedLineCache(root)
 
   findings: list[dict[str, object]] = []
@@ -659,7 +747,7 @@ def scan_drift(
         link_label_spans.append(label_span)
 
         if (
-            target_raw.startswith(("http://", "https://", "mailto:", "ftp://", "#"))
+            target_raw.lower().startswith(("http://", "https://", "mailto:", "ftp://", "#"))
             or _contains_placeholder(target_raw)
         ):
           continue
@@ -751,7 +839,7 @@ def scan_drift(
         raw_token = code_match.group(2).strip().rstrip(".,;")
         if not raw_token or _contains_placeholder(raw_token):
           continue
-        if raw_token.startswith(("http://", "https://", "mailto:", "/")):
+        if raw_token.lower().startswith(("http://", "https://", "mailto:", "/")):
           continue
         path_m = _CODE_PATH_RE.match(raw_token)
         if not path_m:

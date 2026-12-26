@@ -14,13 +14,13 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Hashable, Sequence
 from decimal import Decimal
 import errno
 import json
 import math
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import stat
 import sys
@@ -46,7 +46,7 @@ _REDOS_PROBES: tuple[tuple[str, str], ...] = (
     ("lines", "Line: example text without trigger\n" * 800),
     ("digits", "1234567890 " * 2500),
     ("punct", "(foo) [bar] **baz** `qux` : - / " * 800),
-    ("runs", "a" * 20 + "!"),
+    ("runs", "a" * 28 + "!"),
 )
 
 
@@ -165,6 +165,13 @@ def _construct_unique_mapping(
   mapping: dict[object, object] = {}
   for key_node, value_node in node.value:
     key = loader.construct_object(key_node, deep=deep)
+    if not isinstance(key, Hashable):
+      raise yaml.constructor.ConstructorError(
+          "while constructing a mapping",
+          node.start_mark,
+          "found unhashable key",
+          key_node.start_mark,
+      )
     if key in mapping:
       raise yaml.constructor.ConstructorError(
           "while constructing a mapping",
@@ -299,17 +306,18 @@ def _resolve_repo_relative_file(repo_root: Path, rel_path: str) -> Path | None:
   if "\x00" in rel_path:
     return None
   candidate_rel = Path(rel_path)
-  if candidate_rel.is_absolute():
+  win_rel = PureWindowsPath(rel_path)
+  if candidate_rel.is_absolute() or bool(win_rel.drive) or win_rel.is_absolute():
     return None
-  if _has_symlink_component(repo_root, candidate_rel):
-    return None
-  root_resolved = repo_root.resolve()
-  resolved = (repo_root / candidate_rel).resolve()
   try:
+    if _has_symlink_component(repo_root, candidate_rel):
+      return None
+    root_resolved = repo_root.resolve()
+    resolved = (repo_root / candidate_rel).resolve()
     resolved.relative_to(root_resolved)
-  except ValueError:
-    return None
-  if not resolved.is_file():
+    if not resolved.is_file():
+      return None
+  except (ValueError, OSError):
     return None
   return resolved
 

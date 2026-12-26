@@ -86,6 +86,35 @@ test('reads custom GitHub repository slug from repoRoot plugin.json', () => {
   });
 });
 
+test('ignores malformed or traversal plugin.json repository slugs', () => {
+  withFixture(({ repoRoot, source }) => {
+    for (const badRepo of [
+      'https://github.com/../evil',
+      'https://github.com/./repo',
+      'https://github.com/org/repo#frag',
+      'https://github.com/org/repo?x=1',
+      'https://github.com/a b/c d',
+    ]) {
+      writeFileSync(join(repoRoot, 'plugin.json'), JSON.stringify({ repository: badRepo }));
+      assert.equal(
+        repositoryLink('../../docs/codex.md', source, false, repoRoot),
+        'https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/codex.md',
+      );
+    }
+  });
+});
+
+test('rejects Windows drive-letter absolute paths', () => {
+  withFixture(({ repoRoot, source }) => {
+    for (const winPath of ['C:/Windows/win.ini', 'c:\\temp\\secret.txt']) {
+      assert.throws(
+        () => repositoryLink(winPath, source, false, repoRoot),
+        /Windows path/,
+      );
+    }
+  });
+});
+
 test('handles symlinked repoRoot alias and symlinked source inside repoRoot', () => {
   withFixture(({ repoRoot, repoAlias, source }) => {
     assert.equal(

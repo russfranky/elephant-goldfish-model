@@ -311,7 +311,7 @@ def _read_bounded_utf8(
         )
         return None
     try:
-        text = raw.decode("utf-8")
+        text = raw.decode("utf-8").removeprefix("\ufeff")
     except UnicodeDecodeError:
         findings.append(
             ValidationFinding(
@@ -333,6 +333,54 @@ def _read_bounded_utf8(
         )
         return None
     return text
+
+
+_FENCE_CLOSE_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})[ \t]*$")
+
+
+def _fenced_line_mask(lines: Sequence[str]) -> list[bool]:
+    """Return True only for lines inside properly closed CommonMark code fences."""
+    n = len(lines)
+    max_close_bt = [0] * (n + 1)
+    max_close_tilde = [0] * (n + 1)
+    for rev_i in range(n - 1, -1, -1):
+        bt_max = max_close_bt[rev_i + 1]
+        tilde_max = max_close_tilde[rev_i + 1]
+        close_m = _FENCE_CLOSE_RE.match(lines[rev_i])
+        if close_m:
+            marker = close_m.group(1)
+            if marker[0] == "`":
+                bt_max = max(bt_max, len(marker))
+            else:
+                tilde_max = max(tilde_max, len(marker))
+        max_close_bt[rev_i] = bt_max
+        max_close_tilde[rev_i] = tilde_max
+
+    mask = [False] * n
+    fence_char: str | None = None
+    fence_len = 0
+    for idx, line in enumerate(lines):
+        if fence_char is not None:
+            mask[idx] = True
+            close_m = _FENCE_CLOSE_RE.match(line)
+            if (
+                close_m
+                and close_m.group(1)[0] == fence_char
+                and len(close_m.group(1)) >= fence_len
+            ):
+                fence_char = None
+                fence_len = 0
+            continue
+        open_m = FENCE_OPEN_RE.match(line)
+        if open_m:
+            marker, info = open_m.group(1), open_m.group(2)
+            if marker[0] != "`" or "`" not in info:
+                avail = max_close_bt[idx + 1] if marker[0] == "`" else max_close_tilde[idx + 1]
+                if avail >= len(marker):
+                    mask[idx] = True
+                    fence_char = marker[0]
+                    fence_len = len(marker)
+    return mask
 
 
 def _check_sections(
@@ -383,9 +431,9 @@ def _check_placeholders(
     text: str,
     findings: list[ValidationFinding],
 ) -> None:
-    fence: tuple[str, int] | None = None
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        in_fence, fence = _update_fence_state(line, fence)
+    lines = text.splitlines()
+    fenced = _fenced_line_mask(lines)
+    for lineno, (line, in_fence) in enumerate(zip(lines, fenced), start=1):
         if in_fence:
             continue
         cleaned = HTML_COMMENT_RE.sub("", line)

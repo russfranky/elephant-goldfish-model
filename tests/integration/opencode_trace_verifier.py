@@ -33,7 +33,12 @@ def _identifier(value: Any, label: str) -> str:
 
 def _path(value: Any) -> str:
     path = _identifier(value, 'read path')
-    if '\x00' in path or not path.startswith('/') or str(PurePosixPath(path)) != path:
+    if (
+        '\x00' in path
+        or not path.startswith('/')
+        or path.startswith('//')
+        or str(PurePosixPath(path)) != path
+    ):
         raise EvidenceError(f'read path must be an absolute canonical POSIX path: {path!r}')
     if '..' in PurePosixPath(path).parts:
         raise EvidenceError(f'read path must not contain ..: {path!r}')

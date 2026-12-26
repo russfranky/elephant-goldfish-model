@@ -28,13 +28,20 @@ def tool_call(call_id: str, name: str, arguments: dict[str, str]) -> dict[str, A
     }
 
 
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f'Non-standard JSON constant rejected: {token}')
+
+
 def parse_json_events(raw: str) -> list[dict[str, Any]]:
     """Parse JSON event lines strictly on literal LF without splitting Unicode separators."""
     events: list[dict[str, Any]] = []
     for raw_line in raw.split('\n'):
         line = raw_line[:-1] if raw_line.endswith('\r') else raw_line
         if line.startswith('{'):
-            events.append(json.loads(line))
+            obj = json.loads(line, parse_constant=_reject_json_constant)
+            if not isinstance(obj, dict):
+                raise ValueError(f'Expected JSON object event, got {type(obj).__name__}')
+            events.append(obj)
     return events
 
 

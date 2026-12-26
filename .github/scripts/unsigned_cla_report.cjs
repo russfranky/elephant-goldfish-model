@@ -2,13 +2,26 @@
 
 const DAY = 86_400_000;
 
+function parseTime(value) {
+  const ts = Date.parse(value);
+  return Number.isFinite(ts) ? ts : null;
+}
+
 function classify({ notice, authorActivity, firstHeadCheck, forcePushes, exempt, now }) {
-  const lastActivity = Math.max(...[notice, ...authorActivity, ...forcePushes].map(Date.parse),
-    firstHeadCheck ? Date.parse(firstHeadCheck) : 0);
+  const noticeMs = parseTime(notice);
+  if (noticeMs === null || !Number.isFinite(now)) return null;
+  const firstCheckMs = firstHeadCheck ? parseTime(firstHeadCheck) : null;
+  const timestamps = [
+    noticeMs,
+    ...(authorActivity || []).map(parseTime),
+    ...(forcePushes || []).map(parseTime),
+    firstCheckMs,
+  ].filter(t => t !== null);
+  const lastActivity = Math.max(...timestamps);
   const age = now - lastActivity;
   if (!(age >= 7 * DAY)) return null;
   if (exempt) return 'Exempt (keep-open)';
-  if (!firstHeadCheck) return 'Push timing uncertain';
+  if (firstCheckMs === null) return 'Push timing uncertain';
   return age >= 14 * DAY ? 'Would close' : 'Would remind';
 }
 
@@ -39,10 +52,14 @@ async function report(github, repo, core) {
         github.paginate(pulls.listReviews, pull),
         github.paginate(issues.listEventsForTimeline, issue),
       ]);
+      const authorLogin = pr.user?.login;
       const authorActivity = [...comments, ...inline, ...reviews]
-        .filter(entry => entry.user?.login === pr.user?.login && entry.body?.trim())
+        .filter(entry => Boolean(authorLogin) && entry.user?.login === authorLogin && entry.body?.trim())
         .map(entry => entry.submitted_at || entry.created_at).filter(Boolean);
-      const firstHeadCheck = runs.map(run => run.started_at).filter(Boolean).sort()[0];
+      const firstHeadCheck = runs
+        .map(run => run.started_at)
+        .filter(ts => ts && parseTime(ts) !== null)
+        .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
       const forcePushes = events.filter(event => event.event === 'head_ref_force_pushed')
         .map(event => event.created_at).filter(Boolean);
       const outcome = classify({
@@ -50,7 +67,7 @@ async function report(github, repo, core) {
         authorActivity,
         firstHeadCheck,
         forcePushes,
-        exempt: pr.labels.some(label => label.name === 'keep-open'),
+        exempt: (pr.labels || []).some(label => label.name === 'keep-open'),
         now,
       });
       if (outcome) rows.push([

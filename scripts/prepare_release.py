@@ -20,6 +20,15 @@ HOST_MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json",
                   ".plugin/plugin.json")
 
 
+def _valid_slug(candidate: str) -> str | None:
+    if not _GITHUB_SLUG_RE.match(candidate):
+        return None
+    owner, repo = candidate.split("/", 1)
+    if owner in {".", ".."} or repo in {".", ".."} or ".." in candidate:
+        return None
+    return candidate
+
+
 def _repository_slug(root: Path) -> str:
     """Return owner/repo from plugin.json repository field, with safe fallback."""
     manifest_path = root / "plugin.json"
@@ -31,11 +40,15 @@ def _repository_slug(root: Path) -> str:
         return DEFAULT_REPOSITORY
     raw = data.get("repository") if isinstance(data, dict) else None
     if isinstance(raw, str):
-        url_match = _GITHUB_URL_RE.match(raw.strip())
+        stripped = raw.strip()
+        url_match = _GITHUB_URL_RE.match(stripped)
         if url_match:
-            return url_match.group(1)
-        if _GITHUB_SLUG_RE.match(raw.strip()):
-            return raw.strip()
+            slug = _valid_slug(url_match.group(1))
+            if slug:
+                return slug
+        slug = _valid_slug(stripped)
+        if slug:
+            return slug
     return DEFAULT_REPOSITORY
 
 

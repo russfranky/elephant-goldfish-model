@@ -20,9 +20,16 @@ REVIEWERS = (
 )
 
 
+def _is_symlink_or_junction(path: Path) -> bool:
+    return path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction())
+
+
 def name(path: Path) -> str:
     """Read the canonical name without a runtime YAML dependency."""
-    header = path.read_text(encoding="utf-8").split("---", 2)[1]
+    parts = path.read_text(encoding="utf-8").split("---", 2)
+    if len(parts) < 3:
+        raise ValueError(f"Missing frontmatter: {path}")
+    header = parts[1]
     match = re.search(r"^name: (egm-[a-z-]+)$", header, re.MULTILINE)
     if not match:
         raise ValueError(f"Missing canonical name: {path}")
@@ -32,7 +39,7 @@ def name(path: Path) -> str:
 def install(destination: Path) -> Path:
     """Create a new installation; refuse to overwrite any existing path."""
     destination = destination.expanduser().absolute()
-    if destination.exists() or destination.is_symlink():
+    if destination.exists() or _is_symlink_or_junction(destination):
         raise FileExistsError(destination)
     destination = destination.resolve()
     # Check resolved parents too: paths enter glob rules and prompt templates.
@@ -66,7 +73,9 @@ def _ignore_private_users(directory: str, names: list[str]) -> set[str]:
 
 
 def _reject_symlinks(src_root: Path, ignore=None) -> None:
-    """Reject symlinks inside bundled runtime trees before copytree follows them."""
+    """Reject symlinks or junctions inside bundled runtime trees before copytree follows them."""
+    if _is_symlink_or_junction(src_root):
+        raise ValueError(f"Symlink in runtime path: {src_root.relative_to(ROOT)}")
     for dirpath, dirnames, filenames in os.walk(src_root, followlinks=False):
         current = Path(dirpath)
         ignored = ignore(dirpath, [*dirnames, *filenames]) if ignore else set()
@@ -75,7 +84,7 @@ def _reject_symlinks(src_root: Path, ignore=None) -> None:
             if dirname in ignored:
                 continue
             candidate = current / dirname
-            if candidate.is_symlink():
+            if _is_symlink_or_junction(candidate):
                 raise ValueError(f"Symlink in runtime path: {candidate.relative_to(ROOT)}")
             kept_dirs.append(dirname)
         dirnames[:] = kept_dirs
@@ -83,7 +92,7 @@ def _reject_symlinks(src_root: Path, ignore=None) -> None:
             if filename in ignored:
                 continue
             candidate = current / filename
-            if candidate.is_symlink():
+            if _is_symlink_or_junction(candidate):
                 raise ValueError(f"Symlink in runtime path: {candidate.relative_to(ROOT)}")
 
 
@@ -97,7 +106,7 @@ def _populate(destination: Path) -> Path:
         shutil.copytree(ROOT / directory, bundle / directory, ignore=ignore)
     for filename in ("plugin.json", "LICENSE", "README.md", "TESTING.md"):
         src_file = ROOT / filename
-        if src_file.is_symlink():
+        if _is_symlink_or_junction(src_file):
             raise ValueError(f"Symlink in runtime path: {src_file.relative_to(ROOT)}")
         shutil.copy2(src_file, bundle / filename)
 

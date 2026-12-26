@@ -12,6 +12,14 @@ from pathlib import Path
 import sqlite3
 
 
+class _NonStandardJSONError(ValueError):
+    """Raised when a JSON blob contains NaN, Infinity, or -Infinity."""
+
+
+def _reject_json_constant(token: str) -> None:
+    raise _NonStandardJSONError(f'Non-standard JSON constant rejected: {token}')
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('database', type=Path)
@@ -29,7 +37,9 @@ def main() -> int:
         opaque_blobs = 0
         for (data,) in connection.execute('SELECT data FROM blobs'):
             try:
-                message = json.loads(data)
+                message = json.loads(data, parse_constant=_reject_json_constant)
+            except _NonStandardJSONError:
+                raise
             except (ValueError, TypeError, UnicodeDecodeError) as error:
                 prefixes = ('{', '[') if isinstance(data, str) else (b'{', b'[')
                 if isinstance(data, (str, bytes)) and data.lstrip().startswith(prefixes):

@@ -86,8 +86,8 @@ def build(root: Path, target: str, output: Path) -> tuple[Path, Path]:
   archive = folder.with_suffix(".zip")
   if any(path.exists() or _is_symlink_or_junction(path) for path in (folder, archive)):
     raise ValueError("Output folder or ZIP already exists")
-  if folder == root or root.is_relative_to(folder):
-    raise ValueError("Output must not contain the source tree")
+  if folder == root or root.is_relative_to(folder) or folder.is_relative_to(root):
+    raise ValueError("Output must be outside the source tree")
   sources = {}
   extra = OPENAI_FILES if target == "openai" else ()
   for pattern in SHARED + HOST[target] + extra:

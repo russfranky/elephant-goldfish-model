@@ -79,3 +79,55 @@ test('report counts inactivity since the latest force-push', async () => {
   };
   await report(github, {}, { summary });
 });
+
+test('classify ignores invalid dates in activity, forcePushes, and firstHeadCheck', () => {
+  assert.equal(classify({ ...input, authorActivity: ['not-a-date'] }), 'Would close');
+  assert.equal(classify({ ...input, forcePushes: ['bad-ts'] }), 'Would close');
+  assert.equal(classify({ ...input, firstHeadCheck: 'invalid-date' }), 'Push timing uncertain');
+  assert.equal(classify({ ...input, notice: 'invalid-date' }), null);
+});
+
+test('report ignores ghost null-user comments, tolerates undefined labels, and sorts mixed timezones chronologically', async () => {
+  const daysAgo = days => new Date(Date.now() - days * 86_400_000).toISOString();
+  const url = 'https://github.com/google/elephant-goldfish-model/pull/456';
+  const pr = {
+    number: 456, html_url: url, created_at: daysAgo(30), head: { sha: 'head' },
+    user: null, labels: undefined,
+  };
+  // '2026-01-01T02:00:00+05:00' is 2025-12-31T21:00:00Z (earlier than 2026-01-01T01:00:00Z).
+  const responses = {
+    checks: [
+      { id: 1, name: 'cla/google', app: { slug: 'google-cla' }, conclusion: 'failure', started_at: '2026-01-01T01:00:00Z' },
+      { id: 2, name: 'other', started_at: '2026-01-01T02:00:00+05:00' },
+    ],
+    comments: [
+      { user: { login: 'google-cla[bot]' }, created_at: daysAgo(20) },
+      { user: null, body: 'Unrelated deleted account', created_at: daysAgo(1) },
+    ],
+    events: [],
+    inline: [],
+    reviews: [],
+  };
+  const paginate = async endpoint => responses[endpoint];
+  paginate.iterator = async function* () { yield { data: [pr] }; };
+  const github = {
+    rest: {
+      checks: { listForRef: 'checks' },
+      issues: { listComments: 'comments', listEventsForTimeline: 'events' },
+      pulls: { listReviewComments: 'inline', listReviews: 'reviews' },
+    },
+    paginate,
+  };
+  let itemsSeen;
+  const summary = {
+    addHeading() { return this; },
+    addRaw() { return this; },
+    addList(items) { itemsSeen = items; return this; },
+    async write() {},
+  };
+  await report(github, {}, { summary });
+  assert.deepEqual(itemsSeen, [
+    `<a href="${url}">#456</a> | ${responses.comments[0].created_at.slice(0, 10)} | Would close`,
+  ]);
+});
+
