@@ -1,7 +1,7 @@
 {
   "name": "egm",
   "owner": {
-    "name": "Google LLC"
+    "name": "russfranky"
   },
   "plugins": [
     {
@@ -9,10 +9,10 @@
       "source": "./",
       "description": "Develop ideas with context and review documents with fresh eyes.",
       "author": {
-        "name": "Google LLC"
+        "name": "russfranky"
       },
       "category": "development",
-      "homepage": "https://egm.dev"
+      "homepage": "https://github.com/russfranky/elephant-goldfish-model"
     }
   ]
 }

@@ -129,9 +129,12 @@ command form first. If a reviewer cannot read its persona or standards, check
 the application's read permissions. A Goldfish review requires fresh-context
 subagents; without them, stop and use a supported application.
 
-For a usage question the guides do not answer, use
-[Discussions Q&A](https://github.com/google/elephant-goldfish-model/discussions/categories/q-a).
-For a failure, [open an issue](https://github.com/google/elephant-goldfish-model/issues/new?template=bug_report.md)
+For changes or fixes to this repository, open a
+[pull request](https://github.com/russfranky/elephant-goldfish-model/pulls).
+For usage questions the guides do not answer, use upstream
+[google/elephant-goldfish-model Discussions Q&A](https://github.com/google/elephant-goldfish-model/discussions/categories/q-a).
+For upstream failures, use the upstream
+[issue tracker](https://github.com/google/elephant-goldfish-model/issues/new?template=bug_report.md)
 with the application version, EGM version or commit, command, and error.
 Remove secrets and private project content from any logs.
 

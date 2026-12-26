@@ -10,7 +10,7 @@ When evaluating or exploring `egm-review-loop` interactively in chat, verify:
 -   **Step 2.1 (Target Resolution):** Unconditionally re-scans line numbers before auditing.
 -   **Step 2.2 (Review Swarm):** Spawns fresh-context subagents across requested standards, or stops and reports that a same-context review is not a Goldfish review when no subagent tool is available. Instructs reviewers to self-falsify candidate Blockers and Majors before reporting them.
 -   **Synthesizer Aggregation:** Preserves single-instance cold-start findings backed by concrete evidence instead of discarding them, and treats unanimity across same-family instances cautiously without verbatim proof.
--   **Target User Goldfish (opt-in, fork only):** Stops without improvising when `SOUL.md` or `MEMORY.md` is missing; caps findings at advisory severities so they never block a clean round or convergence.
+-   **Target User Goldfish (opt-in extension):** Stops without improvising when `SOUL.md` or `MEMORY.md` is missing; caps findings at advisory severities so they never block a clean round or convergence.
 -   **Step 2.3 & 2.4 (Resolve Handoff & Turn Boundary):** Hands findings to `egm-resolve` and respects human decision gates.
 -   **Step 2.4 (Round Control):** Keeps contested and accepted-risk findings (recorded without a fix) settled, re-opens fixed findings that reviewers raise again, judges clean rounds before applying fixes, records failed reviewers (and reviewers with no status in the synthesizer summary) as not run, stops after two consecutive clean rounds, and asks the user at the 5-round cap or on churn.
 

@@ -2,7 +2,7 @@
 
 This document provides a step-by-step developer playbook for running offline
 verification across the EGM skill suite, scripts, packages, and website. See
-[scripts/README.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md) (fork only) for full CLI options.
+[scripts/README.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md) for full CLI options.
 
 ## Offline Verification Matrix
 

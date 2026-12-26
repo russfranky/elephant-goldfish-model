@@ -114,7 +114,7 @@ On a plan with a usage limit, such as a subscription plan, a review can reach
 the limit before it finishes. On 2026-10-22, a Claude Cowork run of brainstorm,
 draft, and review (Opus 5.5 Medium) reached its usage limit during review
 Stage 8; see the
-[harness test record](https://github.com/google/elephant-goldfish-model/blob/main/TESTING.md#harness-test-record).
+[harness test record](https://github.com/russfranky/elephant-goldfish-model/blob/main/TESTING.md#harness-test-record).
 If a review stops this way, you can run the remaining stages later, one at a
 time, with the `Step` input of `egm-review` (stage numbers `5` to `9`).
 
@@ -158,5 +158,5 @@ A useful example includes:
 *   The design excerpt after the change, if revised.
 *   The duration and cost.
 
-You can share sanitized examples in
-[Show and tell](https://github.com/google/elephant-goldfish-model/discussions/categories/show-and-tell).
+You can share sanitized examples in upstream
+[google/elephant-goldfish-model Show and tell](https://github.com/google/elephant-goldfish-model/discussions/categories/show-and-tell).

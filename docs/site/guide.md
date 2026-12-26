@@ -25,4 +25,4 @@ The built-in draft and design-review workflow targets software. For other docume
 
 ## Learn more
 
-Read Dave Rensin’s foundational article, [Elephants, Goldfish, and the New Golden Age of Software Engineering](https://medium.com/@drensin/elephants-goldfish-and-the-new-golden-age-of-software-engineering-c33641a48874), or the [repository FAQ](https://github.com/google/elephant-goldfish-model/blob/main/docs/faq.md).
+Read Dave Rensin’s foundational article, [Elephants, Goldfish, and the New Golden Age of Software Engineering](https://medium.com/@drensin/elephants-goldfish-and-the-new-golden-age-of-software-engineering-c33641a48874), or the [repository FAQ](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/faq.md).

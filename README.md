@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://egm.dev"><img src="docs/assets/readme-header.svg" width="480" height="116" alt="Elephant-Goldfish Model"></a>
+  <a href="https://github.com/russfranky/elephant-goldfish-model"><img src="docs/assets/readme-header.svg" width="480" height="116" alt="Elephant-Goldfish Model"></a>
 </p>
 
 <p align="center">Design with an elephant. Review with a goldfish.</p>
@@ -7,13 +7,14 @@
 <p align="center">
   <a href="#install">Install</a> &ensp;·&ensp;
   <a href="#try-your-first-design">Quickstart</a> &ensp;·&ensp;
-  <a href="docs/getting_started.md">Documentation</a> &ensp;·&ensp;
-  <a href="https://egm.dev">Website</a>
+  <a href="docs/index.md">Documentation</a> &ensp;·&ensp;
+  <a href="docs/target_user.md">Target User</a> &ensp;·&ensp;
+  <a href="https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md">Security</a>
 </p>
 
 <br>
 
-Develop ideas with context and review documents with fresh eyes. EGM is an open-source plugin for AI assistants.
+Develop ideas with context and review documents with fresh eyes. This is the `russfranky` edition of the Elephant-Goldfish Model (EGM), an open-source plugin for AI assistants extended from [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model) under Apache 2.0 (adding opt-in Target User Goldfish review, offline segment validation, deterministic scenario evaluation, and security/packaging hardening).
 
 **Elephant** holds your project context and drafts the specification. **Goldfish** reviewers examine the draft and referenced source material without the earlier conversation, helping expose unstated assumptions and blind spots. **You** make the architectural trade-offs and approve the specification before implementing.
 
@@ -27,12 +28,18 @@ Choose your coding agent. Install the complete plugin so its skills can read the
 
 ### ChatGPT and Codex desktop
 
-Open the [published EGM plugin](https://chatgpt.com/plugins/plugins_6aeb90f47ec88191a3c107e01d3eb357) in the desktop app and install it. This listing is desktop-only. For Codex CLI, use the commands below.
+The public [desktop directory listing](https://chatgpt.com/plugins/plugins_6aeb90f47ec88191a3c107e01d3eb357) ships upstream Google EGM (without `target_user` or this repository's hardening). To install this repository's build in ChatGPT or Codex desktop, build a local archive and upload `egm-openai.zip`:
+
+```sh
+python3 scripts/pack_plugin.py --target openai --output /tmp/egm-chatgpt
+```
+
+See [Test a local package](docs/codex.md#test-a-local-package) for upload instructions. For Codex CLI, use the commands below.
 
 ### Antigravity CLI
 
 ```sh
-agy plugin install https://github.com/google/elephant-goldfish-model
+agy plugin install https://github.com/russfranky/elephant-goldfish-model
 ```
 
 For the **Antigravity App** and **Antigravity for IDEs** (Visual Studio Code extension), run `/plugin` or see the [installation instructions](docs/harnesses.md#antigravity-app-and-antigravity-for-ides).
@@ -40,14 +47,14 @@ For the **Antigravity App** and **Antigravity for IDEs** (Visual Studio Code ext
 ### Claude Code
 
 ```sh
-claude plugin marketplace add google/elephant-goldfish-model
+claude plugin marketplace add russfranky/elephant-goldfish-model
 claude plugin install egm@egm
 ```
 
 ### Codex CLI
 
 ```sh
-codex plugin marketplace add google/elephant-goldfish-model
+codex plugin marketplace add russfranky/elephant-goldfish-model
 codex plugin add egm@egm
 ```
 
@@ -127,7 +134,7 @@ See the [workflow guide](docs/getting_started.md) for the full process, includin
 
 Goldfish reviews require fresh subagent contexts. If your agent cannot create them, EGM stops the review. A review does not replace tests or human judgment. See [supported environments and verification limits](docs/harnesses.md#support-status--contributing-other-harnesses).
 
-## Target User Goldfish (fork)
+## Target User Goldfish (opt-in reviewer)
 
 Target User Goldfish is an opt-in reviewer that walks your user-facing surface as one modeled user segment. It reports where that user stalls, distrusts, or leaves.
 
@@ -135,7 +142,7 @@ Target User Goldfish is an opt-in reviewer that walks your user-facing surface a
 - **Private by default**: `.gitignore` ignores `docs/users/*` (except `docs/users/_template/`), and plugin packagers exclude private segment folders. See [EGM data handling](docs/privacy.md#private-user-segments-target-user-goldfish).
 - **Offline validation**: Run `python3 scripts/validate_segment.py docs/users/<segment>` before a review to check structure, contamination rules, and gitignore status without echoing raw quotes.
 
-Note: `target_user` is available in this fork only. The install commands in this README point to `google/elephant-goldfish-model` upstream, which does not include it. Check out this fork and use its `agents/` and `skills/` files.
+`target_user` is included in this repository's installs and packaged runtime archives as an opt-in extension beyond upstream `google/elephant-goldfish-model`.
 
 - Usage guide: [docs/target_user.md](docs/target_user.md)
 - Design doc: [docs/designs/target_user_goldfish.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/target_user_goldfish.md)
@@ -163,22 +170,19 @@ You can use each skill when you need it. You do not have to follow the full sequ
 - [Documentation index](docs/index.md): full guide, harness, and reference map.
 - [Getting started](docs/getting_started.md): the workflow and project layout.
 - [Setup](docs/harnesses.md): installation, agent capabilities, and known limits.
-- [Architecture](https://github.com/google/elephant-goldfish-model/blob/main/docs/designs/architecture.md): how skills and reviewers fit together.
+- [Architecture](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/architecture.md): how skills and reviewers fit together.
 - [Data handling & privacy](docs/privacy.md): local data flow and private segment boundary.
-- [Security policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md) (fork only): runtime trust model, security boundaries, and vulnerability reporting.
-- [Developer CLI scripts](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md) (fork only): offline packaging, release, segment validation, and scenario grading.
-- [Testing](https://github.com/google/elephant-goldfish-model/blob/main/TESTING.md): checks, execution records, and verification limits.
+- [Security policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md): runtime trust model, security boundaries, and vulnerability reporting.
+- [Developer CLI scripts](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md): offline packaging, release, segment validation, and scenario grading.
+- [Testing](https://github.com/russfranky/elephant-goldfish-model/blob/main/TESTING.md): checks, execution records, and verification limits.
 - [Dave Rensin’s original essay](https://medium.com/@drensin/elephants-goldfish-and-the-new-golden-age-of-software-engineering-c33641a48874): the ideas behind EGM.
 
 ## Contribute
 
-New to EGM? Pick a [good first issue](https://github.com/google/elephant-goldfish-model/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22).
+Submit changes to this repository via [pull requests](https://github.com/russfranky/elephant-goldfish-model/pulls). Read [contributing](https://github.com/russfranky/elephant-goldfish-model/blob/main/CONTRIBUTING.md) for guidelines and the [accessibility statement](https://github.com/russfranky/elephant-goldfish-model/blob/main/ACCESSIBILITY.md) for accessibility goals and known limits.
 
-See the [accessibility statement](https://github.com/google/elephant-goldfish-model/blob/main/ACCESSIBILITY.md)
-for accessibility goals, known limits, and how to report barriers.
+For the upstream `google/elephant-goldfish-model` community, see upstream [issues](https://github.com/google/elephant-goldfish-model/issues) and [discussions](https://github.com/google/elephant-goldfish-model/discussions).
 
-Read [contributing](https://github.com/google/elephant-goldfish-model/blob/main/CONTRIBUTING.md) for PRs, [issues](https://github.com/google/elephant-goldfish-model/issues) for bugs, and [discussions](https://github.com/google/elephant-goldfish-model/discussions) for questions.
+## License & Attribution
 
-## License
-
-[Apache 2.0](LICENSE). This is not an officially supported Google product.
+[Apache 2.0](LICENSE). Maintained by russfranky, based on [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model) (Copyright 2026 Google LLC). Not affiliated with or officially supported by Google.
