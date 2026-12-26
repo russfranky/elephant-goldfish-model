@@ -147,7 +147,7 @@ symbolic links, EGM asks you to confirm it before creating the folder or
 writing there. If you decline or no one can confirm, as in a headless run, the
 files go to the working directory. The answer isn't saved, so a new session
 asks again. A path in your prompt needs no confirmation. Design docs and other
-design or other project files do not move. Claude Code reads a project `AGENTS.md` only when the project has no `CLAUDE.md` (this repository ships a root `CLAUDE.md` that imports `@AGENTS.md`).
+project files do not move. Claude Code reads a project `AGENTS.md` only when the project has no `CLAUDE.md` (this repository ships a root `CLAUDE.md` that imports `@AGENTS.md`).
 
 Commit approved specifications in `docs/designs/` and project rules in
 `AGENTS.md`. Teammates and agents then use the same committed files. Add

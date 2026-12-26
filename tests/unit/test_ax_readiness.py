@@ -298,3 +298,61 @@ def test_iteration10_cli_ax_contracts(
   assert rel_err["ok"] is False
   assert rel_err["error"]["code"] == "release_error"
   assert rel_err["error"]["hint"].strip()
+
+
+def test_iteration11_ax_and_error_contracts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+  if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+
+  # egm-lite progressive disclosure keeps SKILL.md stripped body well below 24,000 bytes.
+  lite_raw = (ROOT / "skills" / "egm-lite" / "SKILL.md").read_text(encoding="utf-8")
+  lite_body = lite_raw.split("---", 2)[2].strip()
+  assert len(lite_body.encode("utf-8")) <= 18_500
+
+  # eval_scenarios.py descriptor marks --responses required_for=["grade"] and catches OSError.
+  eval_scenarios = _load_script("eval_scenarios")
+  resp_flag = next(
+      f for f in eval_scenarios.CLI_DESCRIPTOR["flags"] if f["name"] == "--responses"
+  )
+  assert resp_flag["required_for"] == ["grade"]
+
+  def eval_boom(*args, **kwargs):
+    raise OSError(5, "Simulated I/O failure")
+
+  monkeypatch.setattr(eval_scenarios, "audit_scenarios", eval_boom)
+  assert eval_scenarios.main(["audit", "--repo-root", str(ROOT), "--json"]) == 1
+  captured = capsys.readouterr()
+  eval_err = json.loads(captured.out)
+  assert eval_err["ok"] is False
+  assert eval_err["error"]["code"] == "io_error"
+  assert "Simulated I/O failure" in eval_err["error"]["message"]
+
+  # validate_segment.py maps OSError during segment_dir inspection to read_error.
+  validate_segment = _load_script("validate_segment")
+
+  def stat_boom(self):
+    raise OSError(13, "Permission denied")
+
+  seg = tmp_path / "unreadable_seg"
+  monkeypatch.setattr(validate_segment.Path, "exists", stat_boom)
+  result = validate_segment.validate_segment(seg, check_git=False)
+  assert result.ok is False
+  assert result.findings[0].category == "read_error"
+  monkeypatch.undo()
+
+  # prepare_release.py catches malformed/missing SHA256SUMS inside JSON envelope.
+  prepare_release = _load_script("prepare_release")
+  bad_out = tmp_path / "bad_rel"
+  bad_out.mkdir()
+  (bad_out / "SHA256SUMS").write_text("malformed-line-no-double-space\n", encoding="utf-8")
+  monkeypatch.setattr(prepare_release, "prepare", lambda *args, **kwargs: None)
+  assert prepare_release.main([
+      "--tag", "v0.2.0", "--commit", "a" * 40, "--output", str(bad_out), "--json",
+  ]) == 1
+  captured = capsys.readouterr()
+  rel_err = json.loads(captured.out)
+  assert rel_err["ok"] is False
+  assert rel_err["error"]["code"] == "release_error"
+

@@ -3,8 +3,8 @@
 Build a runtime folder and ZIP using only Python's standard library:
 
 ```sh
-python3 scripts/pack_plugin.py --target claude --output /tmp/egm-release
-python3 scripts/pack_plugin.py --target openai --output /tmp/egm-release
+python3 scripts/pack_plugin.py --target claude --output "$(mktemp -d)"
+python3 scripts/pack_plugin.py --target openai --output "$(mktemp -d)"
 ```
 
 The output contains `egm-claude/` and `egm-claude.zip`, or `egm-openai/`
@@ -15,7 +15,11 @@ archives on the same Python/zlib runtime.
 The allowlist includes skill instructions and references, personas, standards,
 runtime guides, manifests, and icons. It excludes the site, tests, workflows,
 marketplace catalogs, hooks, and build tools. Claude retains its native agent
-adapters; OpenAI excludes Claude components. Runtime files are nonexecutable.
+adapters; OpenAI excludes Claude components. Runtime archives are intentionally
+zero-script and skills-only: offline Python CLIs under `scripts/` are excluded
+so every bundled file remains nonexecutable (`0o644`) and repository-only tools
+run from a local checkout (for example passing `--repo-root .` to
+`scripts/check_drift.py`).
 Symlinked runtime paths and escaping manifest references are rejected.
 Contributor instructions, the AI policy, and the Markdown PR template are
 excluded. Runtime documentation links to their repository copies.

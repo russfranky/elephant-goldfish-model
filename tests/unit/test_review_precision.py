@@ -68,6 +68,7 @@ def test_resolve_handles_target_user_advisory_adjudication() -> None:
         "skills/egm-review/SKILL.md",
         "skills/egm-draft/SKILL.md",
         "skills/egm-brainstorm/SKILL.md",
+        "skills/egm-lite/SKILL.md",
         "skills/egm-resolve/SKILL.md",
         "skills/egm-review-loop/SKILL.md",
         "openai/skills/egm-in-chat/SKILL.md",
@@ -87,6 +88,7 @@ def test_untrusted_content_boundary_present(relative_path: str) -> None:
         "skills/egm-review/SKILL.md",
         "skills/egm-draft/SKILL.md",
         "skills/egm-brainstorm/SKILL.md",
+        "skills/egm-lite/SKILL.md",
         "skills/egm-review-loop/SKILL.md",
     }:
         assert "Untrusted Content & Prompt-Injection Boundary" in normalized

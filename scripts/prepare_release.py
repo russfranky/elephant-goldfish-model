@@ -57,6 +57,8 @@ def version_for_tag(root: Path, tag: str) -> str:
     version = tag[1:]
     for relative in HOST_MANIFESTS:
         manifest = json.loads((root / relative).read_text(encoding="utf-8"))
+        if not isinstance(manifest, dict):
+            raise ValueError(f"{relative}: manifest must be a JSON object")
         if manifest.get("version") != version:
             raise ValueError(f"{relative}: version must match {tag}")
     return version
@@ -221,6 +223,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     root = Path(__file__).resolve().parents[1]
     try:
         prepare(root, args.tag, args.output, args.commit)
+        if args.json:
+            archives = []
+            for line in (args.output / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+                digest, filename = line.split("  ", 1)
+                archives.append({"file": filename, "sha256": digest})
+            print(json.dumps({
+                "ok": True,
+                "tag": args.tag,
+                "version": args.tag[1:],
+                "commit": args.commit,
+                "repository": _repository_slug(root),
+                "output": str(args.output),
+                "archives": archives,
+            }, indent=2, ensure_ascii=False, allow_nan=False))
     except (ValueError, OSError) as exc:
         if args.json:
             print(json.dumps({
@@ -233,20 +249,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             }, indent=2, ensure_ascii=False, allow_nan=False))
         print(f"Error: {exc}", file=sys.stderr)
         return 1
-    if args.json:
-        archives = []
-        for line in (args.output / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
-            digest, filename = line.split("  ", 1)
-            archives.append({"file": filename, "sha256": digest})
-        print(json.dumps({
-            "ok": True,
-            "tag": args.tag,
-            "version": args.tag[1:],
-            "commit": args.commit,
-            "repository": _repository_slug(root),
-            "output": str(args.output),
-            "archives": archives,
-        }, indent=2, ensure_ascii=False, allow_nan=False))
     return 0
 
 

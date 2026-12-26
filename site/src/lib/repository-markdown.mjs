@@ -1,10 +1,21 @@
-import { isAbsolute, relative, resolve } from 'node:path';
-import { realpathSync, statSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 
 // Astro relocates this module during prerendering. npm runs from site/.
 const root = resolve(process.cwd(), '..');
-const blobPrefix = '/google/elephant-goldfish-model/blob/main/';
-const repository = `https://github.com${blobPrefix}`;
+export const DEFAULT_REPO_SLUG = 'russfranky/elephant-goldfish-model';
+
+export function repoSlugFromRoot(repoRoot = root) {
+  try {
+    const manifest = JSON.parse(readFileSync(join(repoRoot, 'plugin.json'), 'utf8'));
+    const repoUrl = typeof manifest?.repository === 'string' ? manifest.repository : '';
+    const match = /^https:\/\/github\.com\/([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(repoUrl);
+    if (match) return match[1];
+  } catch {
+    // Fall back when a synthetic repoRoot has no readable plugin.json.
+  }
+  return DEFAULT_REPO_SLUG;
+}
 
 function escapesRoot(baseDir, targetPath) {
   const rel = relative(baseDir, targetPath);
@@ -16,6 +27,9 @@ export function repositoryLink(url, file, image = false, repoRoot = root) {
   if (url.includes('\0')) {
     throw new Error(`Repository reference contains a null byte: ${url} in ${file}`);
   }
+  const slug = repoSlugFromRoot(repoRoot);
+  const blobPrefix = `/${slug}/blob/main/`;
+  const repository = `https://github.com${blobPrefix}`;
   const realRoot = realpathSync(repoRoot);
   const realFile = realpathSync(file);
   if (escapesRoot(realRoot, realFile)) {
@@ -43,9 +57,9 @@ export function repositoryLink(url, file, image = false, repoRoot = root) {
     throw new Error(`Repository reference escapes the repository: ${url} in ${file}`);
   }
   if (image) {
-    return `https://raw.githubusercontent.com/google/elephant-goldfish-model/main/${target.pathname.slice(blobPrefix.length)}${target.search}${target.hash}`;
+    return `https://raw.githubusercontent.com/${slug}/main/${target.pathname.slice(blobPrefix.length)}${target.search}${target.hash}`;
   }
-  if (directory) target.pathname = target.pathname.replace(blobPrefix, '/google/elephant-goldfish-model/tree/main/');
+  if (directory) target.pathname = target.pathname.replace(blobPrefix, `/${slug}/tree/main/`);
   return target.href;
 }
 

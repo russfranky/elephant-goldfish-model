@@ -3,6 +3,23 @@
 We welcome contributions! We all benefit when new ideas, skills, and reviewer
 perspectives are shared across the open-source community.
 
+## Fork vs. Upstream Contributions
+
+This repository (`russfranky/elephant-goldfish-model`) is a community fork of
+[`google/elephant-goldfish-model`](https://github.com/google/elephant-goldfish-model).
+
+*   **Fork-specific work** (for example `target_user`,
+    `scripts/check_drift.py`, `scripts/eval_scenarios.py`,
+    `scripts/validate_segment.py`, and fork docs): open issues and pull
+    requests on
+    [`russfranky/elephant-goldfish-model`](https://github.com/russfranky/elephant-goldfish-model).
+    Keep private `docs/users/*` segments untracked and report security issues
+    via this fork's private security advisories.
+*   **Upstream EGM plugin or core skills**: follow the tracks below on
+    [`google/elephant-goldfish-model`](https://github.com/google/elephant-goldfish-model),
+    including the [Google CLA](#contributor-license-agreement-cla) and
+    [issue workflow](#issues-and-review-comments).
+
 ## Which track is my change?
 
 Pick a track before you open an issue or PR. The full rules for each track are

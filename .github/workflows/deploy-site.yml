@@ -30,6 +30,7 @@ on:
       - 'site/**'
       - 'docs/site/**'
       - 'skills/*/assets/*.svg'
+      - 'plugin.json'
       - '.github/workflows/deploy-site.yml'
   workflow_dispatch:
   schedule:

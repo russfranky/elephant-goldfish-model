@@ -370,11 +370,37 @@ def test_unclosed_fences_linear_time_and_absolute_links_rejected(
       ("Broken Relative Link", "missing.md"),
   ]
 
-  # Absolute POSIX link targeting an existing file must be rejected as Broken Relative Link.
+  # Absolute POSIX and Windows drive-letter links must be rejected as Broken Relative Link.
   existing_abs = (repo / "src" / "app.py").resolve().as_posix()
   abs_doc = repo / "docs" / "designs" / "abs_link.md"
-  abs_doc.write_text(f"[abs]({existing_abs})\n", encoding="utf-8")
+  abs_doc.write_text(f"[abs]({existing_abs})\n[win](C:/Users/dev/src/app.py)\n", encoding="utf-8")
   rep_abs = check_drift.scan_drift(repo, [Path("docs/designs/abs_link.md")])
-  assert len(rep_abs["findings"]) == 1
-  assert rep_abs["findings"][0]["category"] == "Broken Relative Link"
-  assert "absolute" in str(rep_abs["findings"][0]["detail"]).lower()
+  assert len(rep_abs["findings"]) == 2
+  assert all(f["category"] == "Broken Relative Link" for f in rep_abs["findings"])
+  assert all("absolute" in str(f["detail"]).lower() for f in rep_abs["findings"])
+
+  # Overlong (>255-byte) link component must not raise ENAMETOOLONG.
+  long_doc = repo / "docs" / "designs" / "long_link.md"
+  long_name = "a" * 300 + ".md"
+  long_doc.write_text(f"[long]({long_name})\n", encoding="utf-8")
+  rep_long = check_drift.scan_drift(repo, [Path("docs/designs/long_link.md")])
+  assert len(rep_long["findings"]) == 1
+  assert rep_long["findings"][0]["category"] == "Broken Relative Link"
+
+
+def test_check_drift_main_catches_oserror_as_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+  def boom(*args, **kwargs):
+    raise OSError(13, "Permission denied")
+
+  monkeypatch.setattr(check_drift, "scan_drift", boom)
+  rc = check_drift.main(["--repo-root", str(tmp_path), "--json", "docs/a.md"])
+  captured = capsys.readouterr()
+  assert rc == 2
+  err = json.loads(captured.out)
+  assert err["ok"] is False
+  assert err["error"]["code"] == "io_error"
+  assert "Permission denied" in err["error"]["message"]
+  assert "Error:" in captured.err
+

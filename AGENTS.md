@@ -44,7 +44,7 @@ npm ci && npm test && npm run check && npm run build && npm run check:docs
 
 ## Non-Negotiable Invariants
 
-* **Skill body limit**: Keep every `skills/*/SKILL.md` body `<= 24,000` UTF-8 bytes (`skills/egm-lite/SKILL.md` is at `23,990` bytes; do not expand it).
+* **Skill body limit**: Keep every `skills/*/SKILL.md` body `<= 24,000` UTF-8 bytes (`skills/egm-lite/SKILL.md` is at `14,539` stripped body bytes after moving rubrics and templates into `skills/egm-lite/references/`).
 * **Opt-in `target_user`**: Keep `target_user` advisory-only and excluded from default Stages 5–9, `REVIEWERS` (`tests/unit/test_harnesses.py`), and host agent folders.
 * **Bundle link boundary**: Never link bundled files (`skills/`, `agents/`, `resources/`, `docs/*.md`, `README.md`) to unbundled paths (`scripts/`, `SECURITY.md`, `TESTING.md`) with relative Markdown links — use backticks or full GitHub URLs (`tests/unit/test_packaging.py`).
 * **Single-line tables**: Keep every Markdown table row on one line (`tests/unit/test_markdown_tables.py`).

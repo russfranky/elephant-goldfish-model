@@ -244,6 +244,8 @@ The EGM-Lite capability is implemented across the following package files:
 | File Path | Type | Purpose & Reason for Existence |
 | :-------- | :--- | :----------------------------- |
 | `skills/egm-lite/SKILL.md` | Skill Definition | Implements the decoupled 5-phase state machine with Adaptive Gating (`/egm-lite` -> `checklist` -> spec review (the user can skip it) -> `exec` -> `review` -> resolution). |
+| `skills/egm-lite/references/rubrics.md` | Reference | Holds the Spec Review Rubric, Diff Review Rubric, doc-only diff override, and shared reviewer contract. |
+| `skills/egm-lite/references/templates.md` | Reference | Holds canonical `egm_lite_checklist.md`, `egm_lite_alternatives.md`, and `> **BLUF:**` gate templates. |
 | `skills/egm-lite/agents/openai.yaml` | Host Metadata | Declares extension interface, display names, and brand styling for OpenAI/Codex. |
 | `skills/egm-lite/assets/icon.svg` | Vector Artwork | Self-contained 24x24 dual-facet icon (Spark) adhering to the EGM design system. |
 | `skills/egm-lite/TEST.md` | Unit Tests | Verification test scenarios testing decoupled phase gating and persona switching. |

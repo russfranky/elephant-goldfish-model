@@ -138,7 +138,7 @@ npm ci --ignore-scripts --prefix tests/integration/opencode-ci
 python tests/integration/opencode_native_probe.py \
   --source . \
   --opencode tests/integration/opencode-ci/node_modules/opencode-linux-x64/bin/opencode \
-  --output /tmp/egm-opencode-probe-new
+  --output "$(mktemp -d)/probe"
 ```
 
 Choose an output path that does not exist. A passing probe does not establish

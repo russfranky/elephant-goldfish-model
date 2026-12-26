@@ -29,12 +29,12 @@ try {
 }
 
 const source = new URL('../../skills/egm-draft/SKILL.md', import.meta.url).pathname;
-assert.equal(repositoryLink('../../docs/codex.md', source), 'https://github.com/google/elephant-goldfish-model/blob/main/docs/codex.md');
-assert.equal(repositoryLink('references/design_doc.md', source), 'https://github.com/google/elephant-goldfish-model/blob/main/skills/egm-draft/references/design_doc.md');
+assert.equal(repositoryLink('../../docs/codex.md', source), 'https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/codex.md');
+assert.equal(repositoryLink('references/design_doc.md', source), 'https://github.com/russfranky/elephant-goldfish-model/blob/main/skills/egm-draft/references/design_doc.md');
 for (const url of ['#section', '/guide', 'https://egm.dev', 'mailto:hello@example.com']) assert.equal(repositoryLink(url, source), url);
-assert.equal(repositoryLink('../../docs/codex.md#verification', source), 'https://github.com/google/elephant-goldfish-model/blob/main/docs/codex.md#verification');
-assert.equal(repositoryLink('../../docs/', source), 'https://github.com/google/elephant-goldfish-model/tree/main/docs/');
-assert.equal(repositoryLink('../../site/public/favicon.svg', source, true), 'https://raw.githubusercontent.com/google/elephant-goldfish-model/main/site/public/favicon.svg');
+assert.equal(repositoryLink('../../docs/codex.md#verification', source), 'https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/codex.md#verification');
+assert.equal(repositoryLink('../../docs/', source), 'https://github.com/russfranky/elephant-goldfish-model/tree/main/docs/');
+assert.equal(repositoryLink('../../site/public/favicon.svg', source, true), 'https://raw.githubusercontent.com/russfranky/elephant-goldfish-model/main/site/public/favicon.svg');
 assert.equal(repositoryLink('[RelativePath]#L1', source), '[RelativePath]#L1');
 assert.throws(() => repositoryLink('../../../outside.md', source), /escapes/);
 assert.throws(() => repositoryLink('missing-file.md', source), /ENOENT/);
@@ -45,12 +45,12 @@ const imageTree = { children: [
 ] };
 transformRepositoryMarkdown(imageTree, source);
 for (const node of [imageTree.children[0], imageTree.children[2]]) {
-  assert.equal(node.url, 'https://raw.githubusercontent.com/google/elephant-goldfish-model/main/site/public/favicon.svg');
+  assert.equal(node.url, 'https://raw.githubusercontent.com/russfranky/elephant-goldfish-model/main/site/public/favicon.svg');
 }
 const tree = { children: [{ type: 'heading', depth: 1 }, { type: 'paragraph', children: [{ type: 'link', url: '../../docs/codex.md' }] }, { type: 'code', value: '[Example](./example.md)' }] };
 transformRepositoryMarkdown(tree, source);
 assert.equal(tree.children.length, 2);
-assert.equal(tree.children[0].children[0].url, 'https://github.com/google/elephant-goldfish-model/blob/main/docs/codex.md');
+assert.equal(tree.children[0].children[0].url, 'https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/codex.md');
 assert.equal(tree.children[1].value, '[Example](./example.md)');
 
 const fixture = '[Guide](../../docs/codex.md#verification)\n\n[Folder](../../docs/)\n\n![Inline](../../site/public/favicon.svg)\n\n![Reference][mark]\n\n[mark]: ../../site/public/favicon.svg';
@@ -61,9 +61,9 @@ const fixtureTree = markdownProcessor.parse(fixture);
 transformRepositoryMarkdown(fixtureTree, source);
 const exported = markdownProcessor.stringify(fixtureTree);
 for (const output of [rendered.code, exported]) {
-  assert.ok(output.includes('https://github.com/google/elephant-goldfish-model/blob/main/docs/codex.md#verification'));
-  assert.ok(output.includes('https://github.com/google/elephant-goldfish-model/tree/main/docs/'));
-  assert.ok(output.includes('https://raw.githubusercontent.com/google/elephant-goldfish-model/main/site/public/favicon.svg'));
+  assert.ok(output.includes('https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/codex.md#verification'));
+  assert.ok(output.includes('https://github.com/russfranky/elephant-goldfish-model/tree/main/docs/'));
+  assert.ok(output.includes('https://raw.githubusercontent.com/russfranky/elephant-goldfish-model/main/site/public/favicon.svg'));
   assert.ok(!output.includes('blob/main/site/public/favicon.svg'));
 }
 
@@ -118,6 +118,7 @@ assert.ok(webpageNode?.speakable?.cssSelector?.length >= 3, 'home: speakable sel
 const softwareNode = byId.get('https://egm.dev/#software');
 assert.deepEqual(softwareNode['@type'], ['SoftwareApplication', 'SoftwareSourceCode'], 'home: multi-type software entity');
 assert.equal(softwareNode.softwareVersion, pluginMeta.version, 'home: softwareVersion matches plugin.json');
+assert.equal(softwareNode.codeRepository, pluginMeta.repository, 'home: codeRepository matches plugin.json');
 assert.ok(homeHtml.includes('<h1'), 'home: speakable h1 present');
 assert.ok(homeHtml.includes('class="lead"'), 'home: speakable .lead present');
 assert.match(homeHtml, /<section\s[^>]*class="[^"]*\bexample\b[^"]*"[^>]*>[\s\S]*?<div\s[^>]*class="explanation"[^>]*>[\s\S]*?<p\b/, 'home: speakable .example .explanation p markup present');

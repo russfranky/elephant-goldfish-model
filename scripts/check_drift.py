@@ -24,10 +24,11 @@ from collections.abc import Sequence
 import errno
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import stat
 import sys
+import tempfile
 from urllib.parse import unquote
 
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -237,13 +238,25 @@ def _read_text_bounded(path: Path, root: Path) -> str:
     raise UnsafeInputError(f"Invalid UTF-8 in {rel.as_posix()}: {exc}") from exc
 
 
+def _trusted_temp_ancestors() -> frozenset[Path]:
+  """Allow OS-managed temp root symlinks (e.g. macOS /var -> /private/var)."""
+  ancestors = set(Path(tempfile.gettempdir()).parents)
+  tmp = Path("/tmp")
+  if tmp.is_symlink():
+    ancestors.add(tmp)
+  return frozenset(ancestors)
+
+
 def _write_utf8_no_symlink(path: Path, content: str) -> None:
   if _is_symlink_or_junction(path):
     raise UnsafeInputError(f"Refusing to write through symlink: {path}")
   anchor = Path(path.anchor) if path.anchor else Path(".")
+  trusted_ancestors = _trusted_temp_ancestors()
   for parent in path.parents:
     if parent == anchor or str(parent) in ("", "."):
       break
+    if parent in trusted_ancestors:
+      continue
     if _is_symlink_or_junction(parent):
       raise UnsafeInputError(f"Refusing to write through symlink parent: {parent}")
   try:
@@ -323,22 +336,25 @@ def _check_target_exists(
     root: Path,
     candidate_abs: Path,
 ) -> tuple[str, Path | None]:
-  """Return ('ok'|'missing'|'escaped'|'symlink', normalized_abs_or_none)."""
+  """Return ('ok'|'missing'|'escaped'|'symlink'|'invalid', normalized_abs_or_none)."""
   root_resolved = root.resolve()
-  if _has_raw_symlink_component(root, candidate_abs):
-    return "symlink", None
   norm_str = os.path.normpath(str(candidate_abs))
   norm_path = Path(norm_str)
   try:
-    rel = norm_path.relative_to(root)
-  except ValueError:
-    return "escaped", None
-  if _has_symlink_component(root, rel):
-    return "symlink", None
-  if not norm_path.exists():
-    return "missing", None
-  if not norm_path.resolve().is_relative_to(root_resolved):
-    return "escaped", None
+    if _has_raw_symlink_component(root, candidate_abs):
+      return "symlink", None
+    try:
+      rel = norm_path.relative_to(root)
+    except ValueError:
+      return "escaped", None
+    if _has_symlink_component(root, rel):
+      return "symlink", None
+    if not norm_path.exists():
+      return "missing", None
+    if not norm_path.resolve().is_relative_to(root_resolved):
+      return "escaped", None
+  except OSError:
+    return "invalid", None
   return "ok", norm_path
 
 
@@ -676,7 +692,8 @@ def scan_drift(
           continue
 
         posix_decoded = PurePosixPath(decoded_path)
-        if posix_decoded.is_absolute():
+        win_decoded = PureWindowsPath(decoded_path)
+        if posix_decoded.is_absolute() or bool(win_decoded.drive) or win_decoded.is_absolute():
           add_finding(
               doc_rel,
               lineno,
@@ -989,12 +1006,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
       sys.stdout.write(rendered)
     return 0 if report["ok"] else 1
-  except UnsafeInputError as exc:
+  except (UnsafeInputError, OSError) as exc:
     if args.json:
       print(json.dumps({
           "ok": False,
           "error": {
-              "code": "unsafe_input",
+              "code": "unsafe_input" if isinstance(exc, UnsafeInputError) else "io_error",
               "message": str(exc),
               "hint": _hint_for_unsafe_input(str(exc)),
           },

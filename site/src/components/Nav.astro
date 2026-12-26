@@ -2,8 +2,9 @@
 import Button from './gb/Button.astro';
 import Mark from './Mark.astro';
 import { githubStars } from '../lib/github-stars';
+import pluginMeta from '../../../plugin.json';
 
-const repo = 'https://github.com/google/elephant-goldfish-model';
+const repo = pluginMeta.repository.replace(/\/$/, '');
 const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
 const guideActive = ['/guide', '/install', '/getting-started', '/workflow'].includes(pathname);
 const skillsActive = pathname === '/skills' || pathname.startsWith('/skills/');

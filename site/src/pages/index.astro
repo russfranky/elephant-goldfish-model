@@ -47,7 +47,7 @@ const structuredData = {
       license: 'https://www.apache.org/licenses/LICENSE-2.0',
       isAccessibleForFree: true,
       softwareVersion: pluginMeta.version,
-      codeRepository: 'https://github.com/google/elephant-goldfish-model',
+      codeRepository: pluginMeta.repository,
       featureList: [
         'Interactive brainstorming with concepts brief',
         'Section-by-section specification drafting with human gates',
@@ -62,7 +62,7 @@ const structuredData = {
 ---
 
 <Base title={title} description={description}>
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(structuredData)} />
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(structuredData).replace(/</g, '\\u003c')} />
   <Nav />
   <main id="main">
     <Home />

@@ -129,7 +129,7 @@ For personal testing, open Plugins > Add > Upload plugin archive in ChatGPT.
 Package the runtime files from the repository root:
 
 ```sh
-python3 scripts/pack_plugin.py --target openai --output /tmp/egm-chatgpt
+python3 scripts/pack_plugin.py --target openai --output "$(mktemp -d)"
 ```
 
 Use a fresh output directory. The candidate `egm-openai.zip` contains all nine

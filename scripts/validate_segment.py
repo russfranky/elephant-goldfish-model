@@ -478,7 +478,18 @@ def _check_git_safety(
         target = segment_root / filename
         if not target.exists() and not _is_symlink_or_junction(target):
             continue
-        rel = target.relative_to(repo_root).as_posix()
+        try:
+            rel = target.relative_to(repo_root).as_posix()
+        except ValueError:
+            findings.append(
+                ValidationFinding(
+                    file=filename,
+                    line=0,
+                    category="git_check_failed",
+                    message=f"{filename} is outside the git repository root",
+                )
+            )
+            continue
         try:
             tracked = subprocess.run(
                 ["git", "-C", str(repo_root), "ls-files", "--error-unmatch", "--", rel],
@@ -568,7 +579,25 @@ def validate_segment(
     """Validate a Target User segment directory containing SOUL.md and MEMORY.md."""
     findings: list[ValidationFinding] = []
     # Check symlink/junction before exists() so dangling links report invalid_directory.
-    if _is_symlink_or_junction(segment_dir):
+    try:
+        is_link = _is_symlink_or_junction(segment_dir)
+        exists = False if is_link else segment_dir.exists()
+        is_dir = segment_dir.is_dir() if exists else False
+        segment_root = segment_dir.resolve() if is_dir else None
+    except OSError as exc:
+        return ValidationResult(
+            segment_dir=segment_dir.name or str(segment_dir),
+            ok=False,
+            findings=(
+                ValidationFinding(
+                    file=".",
+                    line=0,
+                    category="read_error",
+                    message=f"Could not inspect segment directory: {exc.strerror or exc}",
+                ),
+            ),
+        )
+    if is_link:
         return ValidationResult(
             segment_dir=segment_dir.name or str(segment_dir),
             ok=False,
@@ -581,7 +610,7 @@ def validate_segment(
                 ),
             ),
         )
-    if not segment_dir.exists():
+    if not exists:
         return ValidationResult(
             segment_dir=segment_dir.name or str(segment_dir),
             ok=False,
@@ -594,7 +623,7 @@ def validate_segment(
                 ),
             ),
         )
-    if not segment_dir.is_dir():
+    if not is_dir or segment_root is None:
         return ValidationResult(
             segment_dir=segment_dir.name or str(segment_dir),
             ok=False,
@@ -607,7 +636,6 @@ def validate_segment(
                 ),
             ),
         )
-    segment_root = segment_dir.resolve()
     soul_text = _read_bounded_utf8(segment_root, "SOUL.md", findings)
     memory_text = _read_bounded_utf8(segment_root, "MEMORY.md", findings)
 

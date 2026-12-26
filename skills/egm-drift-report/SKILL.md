@@ -49,7 +49,7 @@ implement the specifications described by those designs or READMEs.
     recently modified designs and referenced code first.
     *   **Optional Offline Pre-Flight**: When running in a local checkout with
         shell access and `scripts/check_drift.py` available, run
-        `python3 scripts/check_drift.py <target> --skip-proposed --skip-section Deferred`
+        `python3 scripts/check_drift.py <target> --repo-root . --skip-proposed --skip-section Deferred`
         to gather deterministic link, missing-file, line-range, and symbol
         anchors before semantic inspection. Fall back cleanly when
         `scripts/check_drift.py` is absent in packaged installs.

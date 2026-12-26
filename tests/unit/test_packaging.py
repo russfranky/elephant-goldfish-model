@@ -71,6 +71,8 @@ def test_runtime_bundle_is_complete_and_reproducible(
         assert ElementTree.fromstring(data).tag == "{http://www.w3.org/2000/svg}svg"
     assert "skills/egm-bootstrap/references/worker-return.schema.json" in names
     assert "skills/egm-bootstrap/references/templates.md" in names
+    assert "skills/egm-lite/references/rubrics.md" in names
+    assert "skills/egm-lite/references/templates.md" in names
     assert "resources/document_standards/feature-spec-standard.md" in names
     assert "agents/design_critic.md" in names
     assert "agents/target_user.md" in names
@@ -449,6 +451,8 @@ def test_refuses_unbundled_services(source: Path, tmp_path: Path, field: str) ->
     "skills/egm-bootstrap/references/worker-return.schema.json",
     "skills/egm-bootstrap/references/templates.md",
     "skills/egm-draft/references/design_doc.md",
+    "skills/egm-lite/references/rubrics.md",
+    "skills/egm-lite/references/templates.md",
     "agents/design_critic.md",
     "resources/execution_instructions.md",
     "resources/document_standards/zoom-out-standard.md",

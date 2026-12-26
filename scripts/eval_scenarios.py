@@ -24,6 +24,7 @@ from pathlib import Path
 import re
 import stat
 import sys
+import tempfile
 import time
 
 import yaml
@@ -231,14 +232,26 @@ def _read_bounded_utf8(path: Path, max_bytes: int | None = None) -> str:
     raise ValueError(f"Input file is not valid UTF-8: {path}: {exc}") from exc
 
 
+def _trusted_temp_ancestors() -> frozenset[Path]:
+  """Allow OS-managed temp root symlinks (e.g. macOS /var -> /private/var)."""
+  ancestors = set(Path(tempfile.gettempdir()).parents)
+  tmp = Path("/tmp")
+  if tmp.is_symlink():
+    ancestors.add(tmp)
+  return frozenset(ancestors)
+
+
 def _write_utf8_no_symlink(path: Path, content: str) -> None:
   """Write UTF-8 text to a regular file without following symlink targets or parents."""
   if _is_symlink_or_junction(path):
     raise ValueError(f"Refusing symlink output: {path}")
   anchor = Path(path.anchor) if path.anchor else Path(".")
+  trusted_ancestors = _trusted_temp_ancestors()
   for parent in path.parents:
     if parent == anchor or str(parent) in ("", "."):
       break
+    if parent in trusted_ancestors:
+      continue
     if _is_symlink_or_junction(parent):
       raise ValueError(f"Refusing symlink parent in output path: {parent}")
   flags = (
@@ -1153,7 +1166,7 @@ CLI_DESCRIPTOR: dict[str, object] = {
         {"name": "--skill", "required": False, "commands": ["audit", "export", "grade"], "type": "str", "description": "Filter to one skill name."},
         {"name": "--min-negative-per-skill", "required": False, "commands": ["audit"], "type": "int", "description": "Minimum negative assertions per skill (audit)."},
         {"name": "--max-regex-ms", "required": False, "commands": ["audit"], "type": "float", "description": "Max probe latency (ms) and ReDoS static check (audit)."},
-        {"name": "--responses", "required": False, "commands": ["grade"], "type": "path", "description": "Input JSONL responses file (required for grade)."},
+        {"name": "--responses", "required": False, "required_for": ["grade"], "commands": ["grade"], "type": "path", "description": "Input JSONL responses file (required for grade)."},
         {"name": "--fail-under", "required": False, "commands": ["grade"], "type": "float", "description": "Minimum overall trial pass percentage 0-100 (grade)."},
         {"name": "--per-skill-fail-under", "required": False, "commands": ["grade"], "type": "float", "description": "Minimum per-skill trial pass percentage 0-100 (grade)."},
         {"name": "--output", "required": False, "commands": ["export"], "type": "path", "description": "Output JSONL path (export, refuses symlinks)."},
@@ -1410,12 +1423,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
       return 0 if report["ok"] else 1
-  except ValueError as exc:
+  except (ValueError, OSError) as exc:
     if getattr(args, "json", False):
       print(json.dumps({
           "ok": False,
           "error": {
-              "code": "invalid_input",
+              "code": "invalid_input" if isinstance(exc, ValueError) else "io_error",
               "message": str(exc),
               "hint": _hint_for_value_error(str(exc)),
           },

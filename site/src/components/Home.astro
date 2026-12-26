@@ -3,7 +3,9 @@ import Button from './gb/Button.astro';
 import Explainer from './Explainer.astro';
 import Mark from './Mark.astro';
 import Symbol from './gb/Symbol.astro';
-const repo = 'https://github.com/google/elephant-goldfish-model';
+import pluginMeta from '../../../plugin.json';
+const repo = pluginMeta.repository.replace(/\/$/, '');
+const repoSlug = repo.replace(/^https:\/\/github\.com\//, '');
 const article = 'https://medium.com/@drensin/elephants-goldfish-and-the-new-golden-age-of-software-engineering-c33641a48874';
 const findings = [
   { question: 'Who staffs the desk?', detail: 'The plan names no person and no rota.' },
@@ -17,9 +19,9 @@ const startingPoints = [
 ];
 const applications = [
   { name: 'ChatGPT and Codex desktop', step: 'Open the plugin page and select Install. This listing is desktop only.', href: 'https://chatgpt.com/plugins/plugins_6aeb90f47ec88191a3c107e01d3eb357', action: 'Open the plugin page' },
-  { name: 'Claude Cowork', step: 'Open the plugin panel and add this marketplace.', copy: 'google/elephant-goldfish-model' },
-  { name: 'Claude Code', step: 'Run this command, then start a new session.', copy: 'claude plugin marketplace add google/elephant-goldfish-model && \\\nclaude plugin install egm@egm' },
-  { name: 'Codex CLI', step: 'Run this command, then start a new session.', copy: 'codex plugin marketplace add google/elephant-goldfish-model && \\\ncodex plugin add egm@egm' },
+  { name: 'Claude Cowork', step: 'Open the plugin panel and add this marketplace.', copy: repoSlug },
+  { name: 'Claude Code', step: 'Run this command, then start a new session.', copy: `claude plugin marketplace add ${repoSlug} && \\\nclaude plugin install egm@egm` },
+  { name: 'Codex CLI', step: 'Run this command, then start a new session.', copy: `codex plugin marketplace add ${repoSlug} && \\\ncodex plugin add egm@egm` },
   { name: 'Antigravity', step: 'Run this command, then start a new session.', copy: `agy plugin install ${repo}` },
 ];
 ---

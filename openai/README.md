@@ -6,7 +6,7 @@ OpenAI plugin. It has no separate manifest, identity, or release archive.
 Build the same package for ChatGPT web and desktop:
 
 ```sh
-python3 scripts/pack_plugin.py --target openai --output /tmp/egm-chatgpt
+python3 scripts/pack_plugin.py --target openai --output "$(mktemp -d)"
 ```
 
 The packer puts this skill at `skills/egm-in-chat/` alongside the eight canonical

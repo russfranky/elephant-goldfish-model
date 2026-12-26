@@ -41,8 +41,9 @@ test('index.astro emits connected Schema.org @graph with plugin.json version and
   const home = read('src/pages/index.astro');
   assert.ok(home.includes("import pluginMeta from '../../../plugin.json'"), 'index.astro must import plugin.json');
   assert.ok(home.includes("softwareVersion: pluginMeta.version"), 'index.astro must derive softwareVersion from plugin.json');
+  assert.ok(home.includes("codeRepository: pluginMeta.repository"), 'index.astro must derive codeRepository from plugin.json');
   assert.ok(home.includes("'@type': ['SoftwareApplication', 'SoftwareSourceCode']"), 'index.astro must use multi-type entity');
-  assert.ok(home.includes("set:html={JSON.stringify(structuredData)}"), 'index.astro must serialize structuredData');
+  assert.ok(home.includes("set:html={JSON.stringify(structuredData).replace(/</g, '\\\\u003c')}"), 'index.astro must escape < in serialized structuredData');
   for (const token of [
     "'@id': 'https://egm.dev/#website'",
     "'@id': 'https://egm.dev/#webpage'",

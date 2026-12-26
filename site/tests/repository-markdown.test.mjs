@@ -41,23 +41,23 @@ test('resolves valid relative files, directories, anchors, images, and passthrou
   withFixture(({ repoRoot, source }) => {
     assert.equal(
       repositoryLink('../../docs/codex.md', source, false, repoRoot),
-      'https://github.com/google/elephant-goldfish-model/blob/main/docs/codex.md',
+      'https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/codex.md',
     );
     assert.equal(
       repositoryLink('../../docs/codex.md#frag', source, false, repoRoot),
-      'https://github.com/google/elephant-goldfish-model/blob/main/docs/codex.md#frag',
+      'https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/codex.md#frag',
     );
     assert.equal(
       repositoryLink('../../docs/', source, false, repoRoot),
-      'https://github.com/google/elephant-goldfish-model/tree/main/docs/',
+      'https://github.com/russfranky/elephant-goldfish-model/tree/main/docs/',
     );
     assert.equal(
       repositoryLink('../../site/public/favicon.svg', source, true, repoRoot),
-      'https://raw.githubusercontent.com/google/elephant-goldfish-model/main/site/public/favicon.svg',
+      'https://raw.githubusercontent.com/russfranky/elephant-goldfish-model/main/site/public/favicon.svg',
     );
     assert.equal(
       repositoryLink('../../docs/blob/main/img.png', source, true, repoRoot),
-      'https://raw.githubusercontent.com/google/elephant-goldfish-model/main/docs/blob/main/img.png',
+      'https://raw.githubusercontent.com/russfranky/elephant-goldfish-model/main/docs/blob/main/img.png',
     );
     for (const url of ['#section', '/guide', 'https://egm.dev', 'mailto:hi@example.com', '[RelativePath]#L1']) {
       assert.equal(repositoryLink(url, source, false, repoRoot), url);
@@ -65,15 +65,36 @@ test('resolves valid relative files, directories, anchors, images, and passthrou
   });
 });
 
+test('reads custom GitHub repository slug from repoRoot plugin.json', () => {
+  withFixture(({ repoRoot, source }) => {
+    writeFileSync(
+      join(repoRoot, 'plugin.json'),
+      JSON.stringify({ repository: 'https://github.com/custom-org/custom-egm.git' }),
+    );
+    assert.equal(
+      repositoryLink('../../docs/codex.md', source, false, repoRoot),
+      'https://github.com/custom-org/custom-egm/blob/main/docs/codex.md',
+    );
+    assert.equal(
+      repositoryLink('../../docs/', source, false, repoRoot),
+      'https://github.com/custom-org/custom-egm/tree/main/docs/',
+    );
+    assert.equal(
+      repositoryLink('../../site/public/favicon.svg', source, true, repoRoot),
+      'https://raw.githubusercontent.com/custom-org/custom-egm/main/site/public/favicon.svg',
+    );
+  });
+});
+
 test('handles symlinked repoRoot alias and symlinked source inside repoRoot', () => {
   withFixture(({ repoRoot, repoAlias, source }) => {
     assert.equal(
       repositoryLink('../../docs/codex.md', source, false, repoAlias),
-      'https://github.com/google/elephant-goldfish-model/blob/main/docs/codex.md',
+      'https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/codex.md',
     );
     assert.equal(
       repositoryLink('../../docs/codex.md', join(repoAlias, 'skills', 'demo', 'SKILL.md'), false, repoRoot),
-      'https://github.com/google/elephant-goldfish-model/blob/main/docs/codex.md',
+      'https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/codex.md',
     );
   });
 });
@@ -82,7 +103,7 @@ test('allows valid filenames starting with double dots inside repoRoot', () => {
   withFixture(({ repoRoot, source }) => {
     assert.equal(
       repositoryLink('..notes.md', source, false, repoRoot),
-      'https://github.com/google/elephant-goldfish-model/blob/main/skills/demo/..notes.md',
+      'https://github.com/russfranky/elephant-goldfish-model/blob/main/skills/demo/..notes.md',
     );
   });
 });
@@ -148,15 +169,15 @@ test('transformRepositoryMarkdown rewrites links, images, and image definitions 
     assert.equal(tree.children.length, 5);
     assert.equal(
       tree.children[0].children[0].url,
-      'https://github.com/google/elephant-goldfish-model/blob/main/docs/codex.md',
+      'https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/codex.md',
     );
     assert.equal(
       tree.children[1].url,
-      'https://raw.githubusercontent.com/google/elephant-goldfish-model/main/site/public/favicon.svg',
+      'https://raw.githubusercontent.com/russfranky/elephant-goldfish-model/main/site/public/favicon.svg',
     );
     assert.equal(
       tree.children[3].url,
-      'https://raw.githubusercontent.com/google/elephant-goldfish-model/main/site/public/favicon.svg',
+      'https://raw.githubusercontent.com/russfranky/elephant-goldfish-model/main/site/public/favicon.svg',
     );
     assert.equal(tree.children[4].value, '[Untouched](missing.md)');
   });
