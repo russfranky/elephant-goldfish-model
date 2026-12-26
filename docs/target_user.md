@@ -19,6 +19,15 @@ It is a model, not a person. It never claims to be human.
 | Required inputs | User-facing surface + one `SOUL.md` / `MEMORY.md` pair |
 | Privacy boundary | Gitignored (`docs/users/*`, except `_template/`) and excluded from packaged bundles |
 
+## Quick checklist
+
+1. Copy `docs/users/_template/{SOUL,MEMORY}.md` into `docs/users/<segment>/`.
+2. Fill `SOUL.md` (motivations, proof demanded, quit triggers) and encounter-only `MEMORY.md`.
+3. Delete the template `Rules` block at the top of your copied `MEMORY.md`.
+4. Run `python3 scripts/validate_segment.py docs/users/<segment>` until it passes.
+5. Dispatch `target_user` in its own isolated `egm-review-loop` run with only the surface + segment pair.
+6. Adjudicate findings via `egm-resolve` (`accept`, `reject with reason`, or `promote to VALIDATE`).
+
 ### When to use it
 
 - Before shipping a new user-facing surface (BRAINSTORM mode).

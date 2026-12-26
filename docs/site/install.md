@@ -39,6 +39,22 @@ codex plugin add egm@egm
 agy plugin install https://github.com/russfranky/elephant-goldfish-model
 ```
 
+## Command forms by host
+
+| Application | How to invoke a skill |
+| :--- | :--- |
+| Antigravity CLI (`agy`) | `/egm:<skill>` (for example `/egm:egm-review`) |
+| Claude Code | `/egm:<skill>` (for example `/egm:egm-review`) |
+| Codex CLI | Select the EGM skill from the skill picker |
+| ChatGPT workspace import | `@egm` |
+| `omp` | `/skill:egm-<skill>` (for example `/skill:egm-review`) |
+
+## Verify your installation
+
+1. Start a new session in your AI application so the plugin inventory reloads.
+2. Confirm that the full plugin is installed (not `skills/` alone), because reviewers read `agents/` and `resources/` at run time.
+3. Confirm that EGM skills appear when you type the host's command form above.
+
 ## Before your first review
 
 Install the whole plugin, not just the skills. Reviews need separate AI reviewers with fresh conversation contexts.

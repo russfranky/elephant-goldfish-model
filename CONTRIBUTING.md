@@ -175,6 +175,15 @@ For template feedback, link the [PR template](.github/PULL_REQUEST_TEMPLATE.md).
 *   **Formatting**: Format markdown files cleanly using standard formatters
     (e.g., Prettier or markdownlint).
 
+### Verification by change area
+
+| Area changed | Offline commands to run |
+| :--- | :--- |
+| Documentation & Markdown | `pytest tests/unit/test_link_integrity.py tests/unit/test_markdown_tables.py tests/unit/test_docs_quality.py` and `python3 scripts/check_drift.py docs/designs/ --repo-root . --skip-proposed --skip-section Deferred` |
+| Python scripts & tests | `pytest tests/unit` and `ruff check .` |
+| Skills, personas & manifests | `pytest tests/unit`, `python3 scripts/eval_scenarios.py audit --min-negative-per-skill 2 --max-regex-ms 50`, and `python3 scripts/pack_plugin.py --target claude --output "$(mktemp -d)"` (repeat with `--target openai`) |
+| Website (`site/` & `docs/site/`) | From `site/`: `npm ci && npm test && npm run check && npm run build && npm run check:docs` |
+
 ## Contributor License Agreement (CLA)
 
 Contributions to this project must be accompanied by a

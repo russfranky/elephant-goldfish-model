@@ -50,6 +50,8 @@ If you previously created `.venv` using an older Python version, delete it and r
 
 With Python 3.9 or older, `pytest` stops during test collection with `TypeError: unsupported operand type(s) for |`.
 
+If `PyYAML` is installed as a system package rather than inside `.venv`, prefix Python commands with `PYTHONPATH=/usr/lib/python3/dist-packages`.
+
 ---
 
 ## Unit Tests
@@ -147,12 +149,13 @@ From `site/`:
 npm ci
 npm test
 npm run check
+WITHOUT_ANALYTICS="$(mktemp)"
 PUBLIC_GA_MEASUREMENT_ID='' npm run build
-cp dist/index.html /tmp/egm-without-analytics.html
+cp dist/index.html "$WITHOUT_ANALYTICS"
 PUBLIC_GA_MEASUREMENT_ID=G-TEST npm run build
 npm run check:docs
-CHROME_PATH=/path/to/chrome npm run test:browser -- /tmp/egm-without-analytics.html
-rm -f /tmp/egm-without-analytics.html
+CHROME_PATH=/path/to/chrome npm run test:browser -- "$WITHOUT_ANALYTICS"
+rm -f "$WITHOUT_ANALYTICS"
 ```
 
 ---

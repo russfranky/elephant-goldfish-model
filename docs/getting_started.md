@@ -56,7 +56,35 @@ Beyond the default review stages, you can opt in to extra reviewers. One optiona
 
 - Target User Goldfish (advisory only, opt-in): see [docs/target_user.md](target_user.md)
 
+### Choose the right skill
+
+| Situation | Skill | Output artifact | Fresh subagents required? |
+| :--- | :--- | :--- | :--- |
+| Early or ambiguous idea with no doc yet | [`/egm-brainstorm`](../skills/egm-brainstorm/SKILL.md) | `concepts_brief.md` | Yes |
+| Aligned brief or notes ready for a spec | [`/egm-draft`](../skills/egm-draft/SKILL.md) | `design_draft.md` | No |
+| Software design doc needing full five-stage audit | [`/egm-review`](../skills/egm-review/SKILL.md) | Stage reports and/or `consolidated_review_report.md` | Yes |
+| Existing Goldfish or `egm-target-user` findings to triage | [`/egm-resolve`](../skills/egm-resolve/SKILL.md) | Updated target doc and `goldfish_review_report.md` | No |
+| Non-software doc, custom reviewers/standards, or one doc section | [`/egm-review-loop`](../skills/egm-review-loop/SKILL.md) | `goldfish_review_report.md` and approved edits | Yes |
+| Small iteration, spec revision, refactor, or bug fix | [`/egm-lite`](../skills/egm-lite/SKILL.md) | `egm_lite_checklist.md` and code/review result | Yes (for `review` / `goldfish`) |
+| Existing codebase needing directory `README.md` contracts | [`/egm-bootstrap`](../skills/egm-bootstrap/SKILL.md) | Directory `README.md` files | Yes |
+| Checked-in docs to compare against live source code | [`/egm-drift-report`](../skills/egm-drift-report/SKILL.md) | `YYYY-MM-DD_DRIFT_REPORT.md` | No |
+| Document-only review in ChatGPT web/desktop (no shell) | [`egm-in-chat`](https://github.com/russfranky/elephant-goldfish-model/blob/main/openai/skills/egm-in-chat/SKILL.md) (OpenAI ZIP) | Same-context critique in chat | No (same-context) |
+| Opt-in modeled user-segment walk of a UI or user surface | `target_user` via [`/egm-review-loop`](../skills/egm-review-loop/SKILL.md) ([guide](target_user.md)) | Advisory findings (`Advisory Major`, `Advisory Nit`, `VALIDATE`) | Yes |
+
 ### Core Loop
+
+```mermaid
+flowchart LR
+  Idea["Idea"] --> Brainstorm["/egm-brainstorm<br/>(concepts_brief.md)"]
+  Brainstorm --> Draft["/egm-draft<br/>(design_draft.md)"]
+  Draft --> Review["/egm-review<br/>(5-stage reports)"]
+  Review --> Resolve["/egm-resolve"]
+  Resolve --> PR["Human PR<br/>& approval"]
+  PR --> Implement["Implement"]
+  Implement --> Drift["/egm-drift-report"]
+```
+
+Text summary: An idea moves from `/egm-brainstorm` (`concepts_brief.md`) to `/egm-draft` (`design_draft.md`), then through five-stage `/egm-review` reports and `/egm-resolve` adjudication before human PR approval, implementation, and periodic `/egm-drift-report` checks.
 
 The "core" workflow looks like:
 
@@ -137,6 +165,19 @@ For upstream failures, use the upstream
 [issue tracker](https://github.com/google/elephant-goldfish-model/issues/new?template=bug_report.md)
 with the application version, EGM version or commit, command, and error.
 Remove secrets and private project content from any logs.
+
+### Troubleshooting common issues
+
+| Symptom | Likely cause | Resolution |
+| :--- | :--- | :--- |
+| Slash command not recognized | Host uses a different skill prefix or picker | Use `/egm:<skill>` on Antigravity CLI and Claude Code, the skill picker on Codex, `/skill:egm-<skill>` on `omp`, or `@egm` in ChatGPT workspace imports. |
+| Reviewer cannot read `agents/` or `resources/` | Partial skill-only install or host read permissions | Install the whole plugin (not `skills/` alone), and approve read rules for the plugin's `agents/`, `docs/`, `resources/`, and `skills/` folders ([Claude integration](claude.md)). |
+| Review stops saying fresh-context subagents are unavailable | Host lacks isolated subagent delegation | Switch to a host with fresh-context subagents (standalone Antigravity IDE lacks `invoke_subagent`), or use `egm-in-chat` for same-context document review in the OpenAI package. |
+| Claude Code `/plugin` warns `Default agents/ folder is ignored` | Manifest explicitly lists read-only adapters in `.claude-plugin/agents/` | Expected and harmless; do not remove the explicit list ([explanation](claude.md#claude-code-warning-default-agents-folder-is-ignored)). |
+| Claude Code read rules still denied on Windows | Wrong Windows path syntax (for example `//C:/Users/...`) | Use a lowercase drive letter without a colon (`Read(//c/Users/...)`) or a native backslash path ([examples](claude.md#invocation-and-resources)). |
+| Review hits a subscription usage limit mid-run | Full 5-stage review spawns 10+ subagents | Resume remaining stages one at a time via the `Step` input (`5`–`9`), or use `/egm-lite` for smaller changes ([review cost FAQ](faq.md#q-what-does-a-review-cost-and-how-long-does-it-take)). |
+| `validate_segment.py` flags contamination on a new `MEMORY.md` | Copied template `Rules` block is still present | Delete the `Rules` block at the top of your copied `MEMORY.md` and re-run validation ([Target User guide](target_user.md#validate-a-segment-pair)). |
+| Artifacts land in CWD instead of `EGM artifact directory` | Configured path resolved outside CWD after symlinks and confirmation was unavailable or declined | Move the artifact directory inside the working directory, pass it in your prompt, or confirm when prompted ([artifact directory rules](harnesses.md#artifact-directory)). |
 
 ## Drift Detection
 

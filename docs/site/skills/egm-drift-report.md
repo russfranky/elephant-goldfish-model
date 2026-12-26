@@ -13,7 +13,7 @@ Use Check for drift after implementation.
 
 ## What you get
 
-A dated report file listing each difference with its severity (`High`, `Medium`, or `Low`), category, and `Doc:` / `Code:` evidence anchors. A document with no differences shows "No drift detected."
+A dated report file listing each difference with its severity (`High`, `Medium`, or `Low`), category, and `Doc:` / `Code:` evidence anchors. A document with no differences shows "No drift detected." For fast, deterministic CI checks of links, missing files, line ranges, and symbol anchors, use the companion offline CLI `scripts/check_drift.py` (see [Developer CLI scripts](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md)).
 
 ## Example
 

@@ -62,10 +62,15 @@ codex plugin add egm@egm
 
 Start a new session after installation. For **Claude Cowork** and **ChatGPT Work**, see the [setup guide](docs/harnesses.md).
 
-Then choose a starting point:
+### Choose your starting point
 
-- **You have a design document, README, or PR plan:** [review it against the code](#try-a-60-second-review-on-existing-code).
-- **You have an idea and no document yet:** [write your first design](#try-your-first-design).
+| You have… | Start with | What happens |
+| :--- | :--- | :--- |
+| An existing design doc, README, or PR plan | [60-second review](#try-a-60-second-review-on-existing-code) | Audits the doc against live code or checks for drift. |
+| A new feature idea and no doc yet | [First design walkthrough](#try-your-first-design) | Brainstorms, drafts section by section, and runs 5-stage review. |
+| A small bug fix, refactor, or spec tweak | [EGM Lite](skills/egm-lite/SKILL.md) | Runs a lightweight 5-step checklist, execution, and diff review. |
+| An existing codebase lacking docs | [Bootstrap](skills/egm-bootstrap/SKILL.md) | Generates bottom-up directory `README.md` contracts. |
+| A non-software doc or opt-in user-segment review | [Review loop](skills/egm-review-loop/SKILL.md) | Runs chosen reviewers (including opt-in `target_user`) and standards. |
 
 ## Try a 60-second review on existing code
 
@@ -154,16 +159,16 @@ Target User Goldfish is an opt-in reviewer that walks your user-facing surface a
 You can use each skill when you need it. You do not have to follow the full sequence.
 
 <table>
-  <thead><tr><th align="left">Skill</th><th align="left">Use it to…</th></tr></thead>
+  <thead><tr><th align="left">Skill</th><th align="left">Use it to…</th><th align="left">Primary output</th></tr></thead>
   <tbody>
-    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-brainstorm/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-brainstorm/SKILL.md">Brainstorm</a></td><td>Test an idea and write a concept brief.</td></tr>
-    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-draft/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-draft/SKILL.md">Draft</a></td><td>Turn a brief or existing notes into a design document.</td></tr>
-    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-resolve/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-resolve/SKILL.md">Resolve</a></td><td>Work through review findings and agree on changes.</td></tr>
-    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-bootstrap/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-bootstrap/SKILL.md">Bootstrap</a></td><td>Create or update documentation for an existing codebase.</td></tr>
-    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-lite/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-lite/SKILL.md">Lite</a></td><td>Fast-track small iterations, spec revisions, refactors, and bug fixes.</td></tr>
-    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-review/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-review/SKILL.md">Review</a></td><td>Review a design with fresh agents across five stages.</td></tr>
-    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-review-loop/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-review-loop/SKILL.md">Review&nbsp;loop</a></td><td>Run a configured group of reviewers for a specific review task.</td></tr>
-    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-drift-report/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-drift-report/SKILL.md">Drift&nbsp;report</a></td><td>Compare checked-in documents with the current source code.</td></tr>
+    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-brainstorm/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-brainstorm/SKILL.md">Brainstorm</a></td><td>Test an idea and write a concept brief.</td><td><code>concepts_brief.md</code></td></tr>
+    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-draft/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-draft/SKILL.md">Draft</a></td><td>Turn a brief or existing notes into a design document.</td><td><code>design_draft.md</code></td></tr>
+    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-resolve/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-resolve/SKILL.md">Resolve</a></td><td>Work through review findings and agree on changes.</td><td><code>goldfish_review_report.md</code> &amp; approved edits</td></tr>
+    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-bootstrap/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-bootstrap/SKILL.md">Bootstrap</a></td><td>Create or update documentation for an existing codebase.</td><td>Directory <code>README.md</code> files</td></tr>
+    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-lite/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-lite/SKILL.md">Lite</a></td><td>Fast-track small iterations, spec revisions, refactors, and bug fixes.</td><td><code>egm_lite_checklist.md</code> &amp; diff review</td></tr>
+    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-review/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-review/SKILL.md">Review</a></td><td>Review a design with fresh agents across five stages.</td><td>Stage reports / <code>consolidated_review_report.md</code></td></tr>
+    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-review-loop/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-review-loop/SKILL.md">Review&nbsp;loop</a></td><td>Run a configured group of reviewers for a specific review task.</td><td><code>goldfish_review_report.md</code> &amp; approved edits</td></tr>
+    <tr valign="top"><td width="160" valign="top"><img src="skills/egm-drift-report/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-drift-report/SKILL.md">Drift&nbsp;report</a></td><td>Compare checked-in documents with the current source code.</td><td><code>YYYY-MM-DD_DRIFT_REPORT.md</code></td></tr>
   </tbody>
 </table>
 
@@ -171,13 +176,16 @@ The OpenAI ZIP (`egm-openai.zip`) also bundles a ninth, conversation-only skill 
 
 ## Learn more
 
-- [Documentation index](docs/index.md): full guide, harness, and reference map.
+- [Documentation index](docs/index.md): Diátaxis guide, glossary, harness, and reference map.
 - [Getting started](docs/getting_started.md): the workflow and project layout.
+- [Troubleshooting common issues](docs/getting_started.md#troubleshooting-common-issues): quick fixes for setup, permissions, and validation errors.
+- [Reviewer personas & document standards](resources/README.md): all 11 personas, 5 standards, and 5-stage pipeline reference.
 - [Setup](docs/harnesses.md): installation, agent capabilities, and known limits.
 - [Architecture](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/architecture.md): how skills and reviewers fit together.
 - [Data handling & privacy](docs/privacy.md): local data flow and private segment boundary.
 - [Security policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md): runtime trust model, security boundaries, and vulnerability reporting.
 - [Developer CLI scripts](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md): offline packaging, release, segment validation, and scenario grading.
+- [AI agent index (`llms.txt`)](https://github.com/russfranky/elephant-goldfish-model/blob/main/llms.txt): machine-readable agent instructions and curated links.
 - [Testing](https://github.com/russfranky/elephant-goldfish-model/blob/main/TESTING.md): checks, execution records, and verification limits.
 - [Dave Rensin’s original essay](https://medium.com/@drensin/elephants-goldfish-and-the-new-golden-age-of-software-engineering-c33641a48874): the ideas behind EGM.
 

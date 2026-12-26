@@ -5,7 +5,7 @@ description: Check the findings and agree on changes.
 
 ## What it does
 
-The assistant collects the review findings in `goldfish_review_report.md` and classifies each one as `PROPOSE FIX`, `CONTEST`, `ESCALATE`, or `DECLINE` without changing the reviewer's original severity. Findings that need your knowledge (`ESCALATE`) come first.
+The assistant collects the review findings in `goldfish_review_report.md` and classifies each one as `PROPOSE FIX`, `CONTEST`, `ESCALATE`, or `DECLINE` without changing the reviewer's original severity. Findings that need your knowledge (`ESCALATE`) come first. Opt-in `egm-target-user` advisory findings map deterministically too: `accept` becomes `PROPOSE FIX`, `reject with reason` becomes `CONTEST` or `DECLINE`, and `promote to VALIDATE` becomes `ESCALATE`.
 
 You choose what happens next:
 

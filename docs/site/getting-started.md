@@ -13,6 +13,16 @@ The plugin runs inside a supported AI application. [Install EGM](/install) in yo
 
 Installing EGM does not require you to write software. Review workflows require an application that can run isolated subagents. Cloud support remains partial. Check the installation guide for the current limits.
 
+## Choose your starting path
+
+| If you have… | Start with |
+| :--- | :--- |
+| A new idea and no written plan | [Brainstorm](/skills/egm-brainstorm) |
+| An existing software design doc | [Review](/skills/egm-review) |
+| A small bug fix, refactor, or spec tweak | [Lite](/skills/egm-lite) |
+| An existing codebase lacking documentation | [Document a codebase](/skills/egm-bootstrap) |
+| A non-software plan or custom reviewer selection | [Custom review](/skills/egm-review-loop) |
+
 ## Start with a software idea
 
 In Antigravity CLI (`agy`) and Claude Code, use the `/egm:` prefix (for example `/egm:egm-brainstorm`). In Codex, select the skill from the picker. In `omp`, use `/skill:egm-<command>`.

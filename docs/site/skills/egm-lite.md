@@ -15,7 +15,7 @@ The assistant executes a rapid, decoupled 5-phase engineering protocol for small
 
 ## When to use it
 
-Use Lite for small, rapid iterations, specification revisions, code refactors, or bug fixes where writing a full multi-document specification is unnecessary.
+Use Lite for small, rapid iterations, specification revisions, code refactors, or bug fixes where writing a full multi-document specification is unnecessary. Goldfish spec and diff reviews still require isolated subagents. For large multi-component features requiring a formal design doc, start with [Brainstorm](/skills/egm-brainstorm) and [Draft](/skills/egm-draft).
 
 ## What you get
 

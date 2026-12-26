@@ -26,6 +26,21 @@ Install the whole plugin. Skill-only installers that copy `skills/` alone
 break EGM, because the skills read `agents/` and
 `resources/document_standards/` at run time.
 
+### Quick capability matrix
+
+| Harness | Support tier | Command form | Fresh subagents & nesting |
+| :--- | :--- | :--- | :--- |
+| Antigravity CLI (`agy`) | Verified (fixtures) | `/egm:<skill>` | Yes; direct dispatch required for EGM personas |
+| Claude Code | Verified (fixtures) | `/egm:<skill>` | Yes; up to 3 nesting levels (`omitClaudeMd: true` adapters) |
+| Codex CLI | Verified (fixtures) | Skill picker | Yes; `fork_context: false` / `fork_turns: "none"` (direct fallback) |
+| Claude Cowork | Partial (cloud limits) | Marketplace plugin | Cloud subagents; no nesting; trace gaps remain ([#105](https://github.com/google/elephant-goldfish-model/issues/105)) |
+| ChatGPT Work / Desktop | Partial (cloud limits) | `@egm` / skill picker | Mode-dependent; upstream listing lacks fork additions ([#106](https://github.com/google/elephant-goldfish-model/issues/106)) |
+| omp | Community verified (pre-`egm-lite`) | `/skill:egm-<skill>` | Yes; `task` tool with nesting |
+| Muse | Partial (1.4.15 HTTP 400) | `plugin:egm:egm-*` | 1.4.14 general-purpose fallback; 1.4.15 fails generic reviewers |
+| ZCode | Reported (unverified) | `/egm:<skill>` (reported) | Unverified |
+| OpenCode / Cursor / Copilot / Windsurf | Experimental | See host guides | Not in default release bundles |
+| Antigravity IDE (standalone) | Not supported | N/A | Lacks `invoke_subagent` |
+
 ### Antigravity App and Antigravity for IDEs
 
 - **Antigravity App**: Run `/plugin`, ask the agent `Install https://github.com/russfranky/elephant-goldfish-model`, or manually install into `~/.gemini/config/plugins/egm/` using the commands below.

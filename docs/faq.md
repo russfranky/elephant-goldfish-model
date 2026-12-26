@@ -1,6 +1,12 @@
 # FAQ
 
-#### Q: Are there alternatives?
+For definitions, see [Core terminology](index.md#core-terminology). For
+authoritative rules and personas, see the [runtime reference](../resources/README.md).
+For setup errors, see [Troubleshooting common issues](getting_started.md#troubleshooting-common-issues).
+
+## Adoption and workflow
+
+### Q: Are there alternatives?
 
 **A**: Yes. Many.
 
@@ -8,7 +14,7 @@ EGM is one of the ways teams are making LLMs work better. It is not *the* way.
 There are others with different trade-offs. Regardless of the tool you choose,
 please remember: *You own the outcomes.*
 
-#### Q: What concrete artifacts does the EGM process produce?
+### Q: What concrete artifacts does the EGM process produce?
 
 **A**: EGM produces three core deliverables:
 
@@ -20,13 +26,13 @@ please remember: *You own the outcomes.*
     hierarchies) that provides high-quality context for future development
     loops.
 
-#### Q: Will SWEs become obsolete under EGM?
+### Q: Will SWEs become obsolete under EGM?
 
 **A**: In our opinion? No. However, code generation will be increasingly
 delegated to automated agents, shifting human engineering focus toward governing
 intent and reviewing architectural decisions captured in design documents.
 
-#### Q: Will the increased volume of design documentation create a human review bottleneck?
+### Q: Will the increased volume of design documentation create a human review bottleneck?
 
 **A**: It can. Reviewing designs adds work, and excessive documentation can
 become a bottleneck. The aim is to catch important problems before implementation;
@@ -36,7 +42,7 @@ We recommend putting an emphasis on prioritization, at least for now. Use EGM
 for "What's important now?", instead of everything, to avoid overloading your
 reviewing and release pipelines.
 
-#### Q: Does this workflow degrade developer velocity?
+### Q: Does this workflow degrade developer velocity?
 
 **A**: It depends. Design and review take time and may not pay off for a small,
 well-understood change. For uncertain or consequential changes, they may reduce
@@ -45,7 +51,9 @@ rework by exposing missing decisions earlier.
 Compare total time, useful findings, and rework on your own tasks. Completing
 the EGM workflow alone does not demonstrate a productivity improvement.
 
-#### Q: What does a review cost, and how long does it take?
+## Review cost and execution
+
+### Q: What does a review cost, and how long does it take?
 
 **A**: This answer covers the full review, `/egm-review`; for small changes,
 see the last paragraph. Each reviewer is a fresh subagent, and most also read
@@ -124,7 +132,7 @@ instead. Save the full review for uncertain or consequential designs, as the
 [answer on developer velocity](#q-does-this-workflow-degrade-developer-velocity)
 explains.
 
-#### Q: Is expecting design documentation to be complete enough for a zero-context agent realistic?
+### Q: Is expecting design documentation to be complete enough for a zero-context agent realistic?
 
 **A**: Sometimes, but not always. EGM's approach captures strategy and an
 execution plan, with Goldfish agents improving the quality, but LLMs are still
@@ -135,12 +143,14 @@ engineer. If it is making a minor mistake, adjust it. If it is wildly off base,
 maybe you need to go back to the drawing board and correct your design. This is
 part of the process and gets easier the more you use it.
 
-#### Q: Should I open big pull requests?
+### Q: Should I open big pull requests?
 
 **A**: No. Generally, the answer for this (and many other questions) is "The
 answer is the same as when you built things without AI."
 
-#### Q: How can I share a review example safely?
+## Sharing and privacy
+
+### Q: How can I share a review example safely?
 
 **A**: Sharing is optional. EGM writes files locally and does not publish or
 send data (see [EGM data handling](privacy.md)).

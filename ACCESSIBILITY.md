@@ -47,8 +47,11 @@ replace fixing the underlying barrier.
 
 ## Report an accessibility barrier
 
-Use the [bug report template](https://github.com/google/elephant-goldfish-model/issues/new?template=bug_report.md)
-and identify the report as an accessibility issue. Include what you can:
+For barriers in this fork's documentation, extensions, or scripts, open an
+issue in [`russfranky/elephant-goldfish-model` issues](https://github.com/russfranky/elephant-goldfish-model/issues)
+and identify the report as an accessibility issue. For upstream EGM barriers,
+use the [upstream bug report template](https://github.com/google/elephant-goldfish-model/issues/new?template=bug_report.md).
+Include what you can:
 
 - The page, document, skill, or task affected.
 - What you expected and what prevented you from completing the task.

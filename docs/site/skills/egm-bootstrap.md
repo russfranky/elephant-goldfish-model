@@ -5,7 +5,7 @@ description: Create or update documentation for existing code.
 
 ## What it does
 
-The assistant reads a folder of source code and writes a `README.md` in each directory. Each file describes what the code in that directory provides, the rules it keeps, and its side effects. A parent directory summarizes the directories below it.
+The assistant reads a folder of source code bottom-up—starting at leaf directories and summarizing upward into parent directories—and writes a `README.md` contract in each directory. Each file describes what the code provides, the rules it keeps, and its side effects. Updates preserve human-written sections outside EGM sentinel blocks and never edit functional source code.
 
 ## When to use it
 

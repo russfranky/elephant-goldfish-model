@@ -6,9 +6,11 @@ SPDX-License-Identifier: Apache-2.0
 # Muse integration
 
 Muse loads EGM through its Claude-compatible plugin path: no Muse-native
-manifest is needed. The plugin validates with all seven skills and all ten
-agent adapters supported: eight reviewers, the synthesizer, and the bootstrap
-orchestrator.
+manifest is needed. On Muse 1.4.14, the plugin validated with the seven skills
+then present and all ten agent adapters supported (the repository now ships eight
+core skills including `egm-lite`, which is untested on Muse). Note: Muse 1.4.15
+(R8339.1) currently fails generic reviewer dispatch with HTTP 400; see the
+[harness test record](https://github.com/russfranky/elephant-goldfish-model/blob/main/TESTING.md#harness-test-record).
 
 The skills route Codex and Claude sessions to their guides, but not Muse
 sessions. A Muse session doesn't read this file unless you point it here.

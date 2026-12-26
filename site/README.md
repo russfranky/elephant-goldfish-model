@@ -97,7 +97,7 @@ npm run dev          # http://localhost:4321
 npm run check        # astro check
 npm run build        # writes dist/
 npm run check:docs   # validates built documentation and Markdown exports
-npm run test:browser -- /tmp/egm-without-analytics.html # requires G-TEST dist/ build, saved no-ID HTML, and CHROME_PATH if needed
+npm run test:browser -- "$WITHOUT_ANALYTICS" # after WITHOUT_ANALYTICS="$(mktemp)", no-ID HTML copy, and G-TEST dist/ build (set CHROME_PATH if needed)
 npm run capture      # rebuilds, then regenerates public/og.png and screenshots/*.png
 ```
 
@@ -131,6 +131,7 @@ The header rounds counts above 1,000 stars to the nearest thousand.
 ## Deploy
 
 `.github/workflows/deploy-site.yml` builds and publishes `dist/` on every push
-to `main` that touches `site/`, `docs/site/`, or a skill icon. A daily
+to `main` that touches `site/`, `docs/site/`, `skills/*/assets/*.svg`,
+`plugin.json`, or `.github/workflows/deploy-site.yml`. A daily
 scheduled build refreshes the star count. The workflow also supports manual dispatch.
 `public/CNAME` pins the custom domain.

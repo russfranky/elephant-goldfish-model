@@ -149,6 +149,44 @@ or unsafe/unreadable input.
 - Exact `Decimal` threshold comparisons and strict rejection of duplicate YAML keys, cross-root duplicate `(skill, scenario_id)` keys, and non-standard JSON constants (`NaN`/`Infinity`).
 - UTF-8 `sys.stdout.reconfigure(encoding="utf-8", errors="replace")` across all five CLIs and explicit UTF-8 decoding in `validate_segment.py` `git` subprocess calls.
 
+## Exit codes and JSON envelopes
+
+| Script | Exit `0` | Exit `1` | Exit `2` | `error.code` values |
+| :--- | :--- | :--- | :--- | :--- |
+| `pack_plugin.py` | Bundle built | Packaging or I/O error | Invalid CLI arguments | `packaging_error`, `invalid_arguments` |
+| `prepare_release.py` | Release staged | Validation, packaging, or I/O error | Invalid CLI arguments | `release_error`, `invalid_arguments` |
+| `validate_segment.py` | Segment valid | Validation failure | Invalid CLI arguments | `invalid_arguments` |
+| `eval_scenarios.py` | Audit/export/grade passed | Threshold/audit failure, `ValueError`, or `OSError` | Invalid CLI arguments | `invalid_input`, `io_error`, `invalid_arguments` |
+| `check_drift.py` | `No drift detected.` | Drift findings reported | Invalid CLI args, unsafe input, or `OSError` | `unsafe_input`, `io_error`, `invalid_arguments` |
+
+Error envelope emitted on stdout when `--json` is passed (a human-readable `Error:` line also prints to stderr):
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "unsafe_input",
+    "message": "Input path does not exist",
+    "hint": "Verify the target path relative to --repo-root."
+  }
+}
+```
+
+Discover live flags, subcommands, exit codes, and JSON schemas with `--describe`:
+
+```sh
+python3 scripts/check_drift.py --describe
+```
+
+## Troubleshooting CLI errors
+
+| Symptom / error | Cause | Fix |
+| :--- | :--- | :--- |
+| `ModuleNotFoundError: No module named 'yaml'` | `PyYAML` is installed as a system package or missing from `.venv` | Prefix commands with `PYTHONPATH=/usr/lib/python3/dist-packages` or run `python -m pip install --group test`. |
+| `Output must be outside the source tree` | `--output` points inside (or contains) the repository root | Pass a fresh temp directory such as `--output "$(mktemp -d)"`. |
+| `Symlink in runtime path` | A bundled file or directory is a symlink or junction | Remove stray symlinked scratch directories (for example `.venv/`) or run from a clean checkout. |
+| `git check-ignore` fails outside a git worktree | `validate_segment.py` checks gitignore and tracking status by default | Pass `--no-git-check` for non-git test fixtures (keep git checks enabled for real segments). |
+
 ## Related Documentation
 
 - [Testing playbook](../TESTING.md)

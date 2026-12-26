@@ -2,17 +2,12 @@
 
 ## Find the right document
 
-| Category | Location | Purpose |
-| --- | --- | --- |
-| Guides & Onboarding | [Getting started](getting_started.md) and [FAQ](faq.md) | Installation, core workflow, review cost, and everyday use. |
-| Platform Integration | [Harnesses](harnesses.md), [Claude](claude.md), and [Codex](codex.md) | Host-specific installation, delegation, and isolation behavior. |
-| Opt-in Reviewer | [Target User Goldfish](target_user.md) | Advisory-only segment review setup, validation, and limits. |
-| Reference & Standards | [Shared runtime resources](../resources/README.md) | Authoritative execution rules and document review standards. |
-| Developer Tooling | [Developer CLI scripts](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md) | Offline packaging, release, segment validation, and scenario evaluation. |
-| Trust, Privacy & Security | [Data handling & privacy](privacy.md) and [Security policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md) | Local data flow, private segment boundaries, and vulnerability reporting. |
-| Architecture & Specs | [Design documents](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/README.md) | System architecture, workflow rationale, and design history. |
-| Verification | [Testing playbook](https://github.com/russfranky/elephant-goldfish-model/blob/main/TESTING.md) and [upstream PR #103 reports](https://github.com/google/elephant-goldfish-model/pull/103) | Offline checks, evidence requirements, and harness test records. |
-| Accessibility | [Accessibility statement](https://github.com/russfranky/elephant-goldfish-model/blob/main/ACCESSIBILITY.md) | Accessibility goals, known limits, and reporting barriers. |
+| Quadrant | Documents | Use when… |
+| :--- | :--- | :--- |
+| **Tutorials** | [Getting started](getting_started.md) and [First design walkthrough](../README.md#try-your-first-design) | Learning EGM end to end on your first feature or document. |
+| **How-to guides** | [Harnesses](harnesses.md), [Claude](claude.md), [Codex](codex.md), [Target User Goldfish](target_user.md), [Releases](releases.md), [Troubleshooting](getting_started.md#troubleshooting-common-issues), and experimental/dev guides ([OpenCode](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/opencode.md), [Cursor](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/cursor.md), [Copilot](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/copilot.md), [Muse](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/muse.md), [Directory packages](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/directory.md)) | Installing on a host, running an opt-in segment review, preparing a release, or fixing a setup problem. |
+| **Reference** | [Shared runtime resources](../resources/README.md), [Core terminology](#core-terminology), [Developer CLI scripts](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md), [Testing playbook](https://github.com/russfranky/elephant-goldfish-model/blob/main/TESTING.md), [AI agent index (`llms.txt`)](https://github.com/russfranky/elephant-goldfish-model/blob/main/llms.txt), and [Agent guidelines (`AGENTS.md`)](https://github.com/russfranky/elephant-goldfish-model/blob/main/AGENTS.md) | Looking up personas, document standards, CLI flags, exit codes, verification commands, or exact terms. |
+| **Explanation & governance** | [Philosophy](#elephant-goldfish-philosophy), [FAQ](faq.md), [Data handling & privacy](privacy.md), [Architecture](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/architecture.md), [Design documents](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/README.md), [Security policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md), [Contributing](https://github.com/russfranky/elephant-goldfish-model/blob/main/CONTRIBUTING.md), [AI policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/AI_POLICY.md), and [Accessibility](https://github.com/russfranky/elephant-goldfish-model/blob/main/ACCESSIBILITY.md) | Understanding design rationale, trade-offs, privacy boundaries, review cost, or contribution policies. |
 
 `docs/` explains the system to contributors and users. `resources/` contains
 rules that the runtime reads. Link to those rules when explaining them here;
@@ -96,19 +91,21 @@ their strengths and weaknesses.
     know where features are, how they're built, and the intent behind them,
     humans can learn about and contribute to systems quickly.
 
-## Documentation & Guides
+## Core terminology
 
-*   [Getting Started](getting_started.md): Installation and core workflow.
-*   [Harnesses](harnesses.md), [Codex](codex.md), and [Claude Code](claude.md): Host setup and isolated reviewers.
-*   [Target User Goldfish](target_user.md): Opt-in advisory segment review.
-*   [Data Handling & Privacy](privacy.md): Local data flow and private segment boundaries.
-*   [Security Policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md): Runtime trust model and vulnerability reporting.
-*   [Developer CLI Scripts](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md): Offline packaging, release, validation, and scenario grading.
-*   [Frequently Asked Questions (FAQ)](faq.md): Common questions and answers.
-*   [Framework Architecture](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/architecture.md): Detailed component
-    design and lifecycle.
-*   [Contributing Guidelines](https://github.com/russfranky/elephant-goldfish-model/blob/main/CONTRIBUTING.md): How to contribute new skills,
-    personas, and standards.
+| Term | Definition |
+| :--- | :--- |
+| **Elephant** | The context-rich drafting session that holds project history, constraints, and requirements to explore problems and author specifications. |
+| **Goldfish** | A reviewer subagent started in a fresh conversation context without prior deliberation, auditing supplied artifacts and rubrics for blind spots. |
+| **`GoldfishContext`** | The explicit set of files, workspace links, or user-approved saved pages supplied to Goldfish reviewers alongside the target document. |
+| **Artifact directory** | The folder where EGM writes briefs, drafts, and reports (defaults to the working directory or host artifact storage; overridable with `EGM artifact directory: <path>`). |
+| **Semantic split** | The boundary detected by `egm-review` separating high-level design (`FeatureRange`) from execution steps (`DetailedRange`). |
+| **Review stages (5–9)** | The five sequential `egm-review` passes: Initial Zoom Out (5), Comprehension (6), Critic Review (7), Intermediate Zoom Out (8), and Implementation Readiness (9). |
+| **`Blocker` / `Major` / `Nit`** | Severity tiers for core Goldfish reviewers, distinguishing release-stopping gaps, significant risks or omissions, and minor polish. |
+| **Target User Goldfish** | Opt-in, advisory-only reviewer (`egm-target-user`) that walks a user-facing surface using one private `SOUL.md`/`MEMORY.md` segment pair. |
+| **`Advisory Major` / `VALIDATE`** | Capped severity tiers for `egm-target-user` findings (max 5 `Advisory Major` per session, never `Blocker`, never blocking merges); `VALIDATE` requests a concrete real-user test. |
+| **`Target Scope & File Boundary`** | Explicit list of repository-relative files a plan may create, modify, or delete during Phase 5 implementation. |
+| **Drift** | Verified divergence between checked-in design documents or READMEs and the live source code (missing features, stale references, out-of-bounds line ranges, or missing symbols). |
 
 [^not-really]: It's a
     [myth](https://www.biology.ox.ac.uk/article/goldfish-show-a-keen-ability-to-estimate-distances)

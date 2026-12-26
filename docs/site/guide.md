@@ -9,6 +9,14 @@ The Elephant-Goldfish Model is a way to develop an idea with AI and review the w
 
 You decide which questions matter, check the facts, and approve the changes. A review is a source of feedback, not proof that a plan is correct.
 
+## How the three roles work
+
+| Role | Context | Responsibility |
+| :--- | :--- | :--- |
+| **Elephant** | Your project background, constraints, and conversation | Explore the problem and draft the plan. |
+| **Goldfish** | The written plan and approved supporting material only | Flag missing assumptions, unclear requirements, and risks. |
+| **You** | Your goals, priorities, and judgment | Evaluate findings, decide trade-offs, and approve changes. |
+
 ## Choose a starting point
 
 - [Getting started](/getting-started): try the method and choose an application.
@@ -25,4 +33,9 @@ The built-in draft and design-review workflow targets software. For other docume
 
 ## Learn more
 
-Read Dave Rensin’s foundational article, [Elephants, Goldfish, and the New Golden Age of Software Engineering](https://medium.com/@drensin/elephants-goldfish-and-the-new-golden-age-of-software-engineering-c33641a48874), or the [repository FAQ](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/faq.md).
+- Dave Rensin’s foundational article, [Elephants, Goldfish, and the New Golden Age of Software Engineering](https://medium.com/@drensin/elephants-goldfish-and-the-new-golden-age-of-software-engineering-c33641a48874)
+- [Reviewer personas and standards](https://github.com/russfranky/elephant-goldfish-model/blob/main/resources/README.md)
+- [Target User Goldfish (opt-in reviewer)](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/target_user.md)
+- [Data handling and privacy](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/privacy.md)
+- [Security policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md)
+- [Repository FAQ](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/faq.md)
