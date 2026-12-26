@@ -116,7 +116,7 @@ The drift detection skill is implemented across the following files:
 | :-------- | :--- | :----------------------------- |
 | `skills/egm-drift-report/SKILL.md` | Skill Definition | Implements `/egm-drift-report` sequential document scanner, divergence heuristics analyzer, and report generator. |
 | `skills/egm-drift-report/TEST.md` | Test Plan | Points to `pytest tests/unit` and `TESTING.md` (frontmatter and link checks); no drift-specific tests. |
-| `skills/egm-drift-report/test_scenarios.yaml` | Evaluation Scenario | Single `detect_all_drift` scenario with a broad `required_pattern` assertion; `tests/unit/test_scenario_coverage.py` validates structure, but no in-repo runner executes the assertion. |
+| `skills/egm-drift-report/test_scenarios.yaml` | Evaluation Scenario | Drift-detection scenarios with positive and negative assertions; validated by `tests/unit/test_scenario_coverage.py` and audited, exported, and deterministically graded offline via `scripts/eval_scenarios.py`. |
 
 ## References
 

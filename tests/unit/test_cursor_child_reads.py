@@ -140,3 +140,51 @@ def test_malformed_json_array_fails(tmp_path: Path) -> None:
     )
     assert run.returncode != 0
     assert 'Malformed JSON-looking blob' in run.stderr
+
+
+@pytest.mark.parametrize('malformed_message', [
+    {
+        'role': 'tool',
+        'content': [{'type': 'tool-result', 'toolName': 'ReadFile', 'toolCallId': 'call-1'}],
+        'providerOptions': None,
+    },
+    {
+        'role': 'tool',
+        'content': [{'type': 'tool-result', 'toolName': 'ReadFile', 'toolCallId': 'call-1'}],
+        'providerOptions': {'cursor': []},
+    },
+    {
+        'role': 'tool',
+        'content': [{'type': 'tool-result', 'toolName': 'ReadFile', 'toolCallId': 'call-1'}],
+        'providerOptions': {'cursor': {'highLevelToolCallResult': 'bad'}},
+    },
+    {
+        'role': 'tool',
+        'content': [{'type': 'tool-result', 'toolName': 'ReadFile', 'toolCallId': 'call-1'}],
+        'providerOptions': {'cursor': {'highLevelToolCallResult': {'isError': False, 'output': None}}},
+    },
+    {
+        'role': 'tool',
+        'content': [{'type': 'tool-result', 'toolName': 'ReadFile', 'toolCallId': 'call-1'}],
+        'providerOptions': {'cursor': {'highLevelToolCallResult': {'isError': False, 'output': {'success': []}}}},
+    },
+    {
+        'role': 'tool',
+        'content': [{'type': 'tool-result', 'toolName': 'ReadFile', 'toolCallId': 'call-1'}],
+    },
+    {
+        'role': 'tool',
+        'content': [{'type': 'tool-result', 'toolName': 'ReadFile', 'toolCallId': 'call-1'}],
+        'providerOptions': {'cursor': {'highLevelToolCallResult': {'isError': 1}}},
+    },
+])
+def test_non_dict_provider_options_or_output_fails_with_value_error(
+    tmp_path: Path, malformed_message: dict,
+) -> None:
+    path = '/fixture/persona.md'
+    run = probe(tmp_path, [call(path), malformed_message], path)
+    assert run.returncode != 0
+    assert 'ValueError' in run.stderr
+    assert 'Malformed result' in run.stderr
+    assert 'AttributeError' not in run.stderr
+

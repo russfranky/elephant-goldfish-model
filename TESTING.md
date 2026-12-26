@@ -73,6 +73,26 @@ pytest tests/unit/test_frontmatter.py -v
 pytest tests/unit/test_link_integrity.py -v
 ```
 
+### Offline Scenario Audit & Grading
+
+`scripts/eval_scenarios.py` runs offline without network access or model calls
+to audit co-located `test_scenarios.yaml` files across `skills/` and
+`openai/skills/`, export them as JSONL, and deterministically grade recorded
+JSONL responses using `pass@k`, `pass^k`, and per-assertion partial credit:
+
+```bash
+# Audit scenario schemas, regexes, rule paths, and report assertion counts
+python3 scripts/eval_scenarios.py audit
+
+# Export scenarios for an external harness
+python3 scripts/eval_scenarios.py export --skill egm-drift-report --output scenarios.jsonl
+
+# Grade recorded responses (parses JSONL on literal LF).
+# Each line is a JSON object with: skill, scenario_id, optional positive int trial,
+# and either response (single-turn string) or responses (list matching turn count).
+python3 scripts/eval_scenarios.py grade --responses responses.jsonl --fail-under 100
+```
+
 ---
 
 ## Lint
