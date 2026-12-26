@@ -66,6 +66,7 @@ def test_resolve_handles_target_user_advisory_adjudication() -> None:
         "skills/egm-drift-report/SKILL.md",
         "agents/synthesizer.md",
         "agents/target_user.md",
+        "agents/bootstrap_orchestrator.md",
         *[f"agents/{name}.md" for name in ALL_DEFAULT_REVIEWERS],
     ],
 )

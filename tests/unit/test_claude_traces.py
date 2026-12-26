@@ -323,12 +323,20 @@ def test_child_probe_handback_rejects_marker_despite_valid_sentinel(
         json.dumps(["not-a-dict"]),
         json.dumps({"type": "assistant", "message": "not-a-dict"}),
         json.dumps({"type": "assistant", "message": {"content": ["not-a-block"]}}),
+        json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use"}]}}),
+        json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": 123}]}}),
+        json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "x", "content": ["not-a-dict"]}]}}),
+        json.dumps({"type": "user", "message": {"content": [{}]}}),
         "\n".join([
             json.dumps({"type": "assistant", "message": None}),
             json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "UNKNOWN"}]}}),
         ]),
     ],
-    ids=["non-dict-event", "non-dict-message", "non-dict-block", "null-message-skipped-no-read"],
+    ids=[
+        "non-dict-event", "non-dict-message", "non-dict-block",
+        "tool-use-missing-name", "non-string-text", "tool-result-non-dict-part",
+        "user-block-missing-type", "null-message-skipped-no-read",
+    ],
 )
 def test_child_probe_rejects_malformed_json_shapes(raw: str) -> None:
   check = runpy.run_path(str(ROOT / "tests/integration/test_claude.py"))[

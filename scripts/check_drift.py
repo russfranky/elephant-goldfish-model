@@ -56,19 +56,21 @@ DEFAULT_ROOT_PREFIXES = frozenset({
 })
 IGNORE_MARKER = "egm-drift:ignore"
 _PROPOSED_STATUS_RE = re.compile(
-    r"(?i)\bstatus\b\s*[*_:`]*\s*(?:draft|proposed|proposal|not planned|rfc|deprecated|superseded)\b"
+    r"(?im)^[ \t>*-]*[*_]*status\s*:\s*[*_`\s]*(?:draft|proposed|proposal|not planned|rfc|deprecated|superseded)\b"
 )
-_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+_FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
+_FENCE_CLOSE_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})[ \t]*$")
 _HEADING_RE = re.compile(r"^\s*(#{1,6})\s+(.+?)\s*#*\s*$")
 _IGNORE_ONLY_RE = re.compile(r"^\s*<!--\s*egm-drift:ignore\s*-->\s*$")
-_LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
-_INLINE_CODE_RE = re.compile(r"(`+)([^`]*?)\1")
+_IGNORE_COMMENT_RE = re.compile(r"<!--\s*egm-drift:ignore\s*-->")
+_INLINE_CODE_RE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 _SYMBOL_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{2,}$")
 _CODE_PATH_RE = re.compile(
     r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]*)"
     r"(?:::([A-Za-z_][A-Za-z0-9_]*)|#L(\d+)(?:-L?(\d+))?|:(\d+)(?:-(\d+))?)?$"
 )
 _ANCHOR_RE = re.compile(r"^L(\d+)(?:-L?(\d+))?$")
+_MAX_LINE_DIGITS = 9
 _PLACEHOLDER_SUBSTRINGS = ("*", "<", ">", "{", "}", "$", "...", "YYYY-MM-DD")
 
 
@@ -76,19 +78,118 @@ class UnsafeInputError(ValueError):
   """Raised when an input path violates symlink, size, or root-boundary rules."""
 
 
+def _is_symlink_or_junction(path: Path) -> bool:
+  return path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction())
+
+
 def _has_symlink_component(root: Path, rel: Path) -> bool:
   current = root
   for part in rel.parts:
     current = current / part
-    if current.is_symlink():
+    if _is_symlink_or_junction(current):
       return True
   return False
 
 
+def _has_raw_symlink_component(root: Path, raw_path: Path) -> bool:
+  """Check symlink/junction components before normpath collapses `symdir/..`."""
+  try:
+    rel_raw = raw_path.relative_to(root)
+  except ValueError:
+    return False
+  current = root
+  for part in rel_raw.parts:
+    if part in ("", "."):
+      continue
+    if part == "..":
+      current = current.parent
+      continue
+    current = current / part
+    if _is_symlink_or_junction(current):
+      return True
+  return False
+
+
+def _iter_markdown_links(line: str) -> list[tuple[int, str, tuple[int, int], str]]:
+  """Parse Markdown links [label](dest [title]) handling balanced parens and titles."""
+  results: list[tuple[int, str, tuple[int, int], str]] = []
+  idx = 0
+  n = len(line)
+  while idx < n:
+    open_bracket = line.find("[", idx)
+    if open_bracket == -1:
+      break
+    close_bracket = line.find("]", open_bracket + 1)
+    if close_bracket == -1:
+      break
+    if close_bracket + 1 >= n or line[close_bracket + 1] != "(":
+      idx = open_bracket + 1
+      continue
+    pos = close_bracket + 2
+    while pos < n and line[pos] in " \t":
+      pos += 1
+    if pos >= n:
+      break
+    if line[pos] == "<":
+      close_angle = line.find(">", pos + 1)
+      if close_angle == -1:
+        idx = open_bracket + 1
+        continue
+      dest = line[pos + 1 : close_angle]
+      end_scan = close_angle + 1
+      while end_scan < n and line[end_scan] != ")":
+        end_scan += 1
+      if end_scan >= n:
+        idx = open_bracket + 1
+        continue
+    else:
+      dest_start = pos
+      depth = 0
+      while pos < n:
+        ch = line[pos]
+        if ch == "(":
+          depth += 1
+        elif ch == ")":
+          if depth == 0:
+            break
+          depth -= 1
+        elif ch in " \t" and depth == 0:
+          break
+        pos += 1
+      dest = line[dest_start:pos]
+      end_scan = pos
+      if pos < n and line[pos] in " \t":
+        while end_scan < n and line[end_scan] in " \t":
+          end_scan += 1
+        if end_scan < n and line[end_scan] in ('"', "'", "("):
+          quote = ")" if line[end_scan] == "(" else line[end_scan]
+          end_quote = line.find(quote, end_scan + 1)
+          if end_quote == -1:
+            idx = open_bracket + 1
+            continue
+          end_scan = end_quote + 1
+          while end_scan < n and line[end_scan] in " \t":
+            end_scan += 1
+      if end_scan >= n or line[end_scan] != ")":
+        idx = open_bracket + 1
+        continue
+    if dest:
+      results.append((
+          open_bracket,
+          line[open_bracket + 1 : close_bracket],
+          (open_bracket + 1, close_bracket),
+          dest,
+      ))
+    idx = end_scan + 1
+  return results
+
+
 def _read_text_bounded(path: Path, root: Path) -> str:
   """Read a regular UTF-8 file inside root without following symlinks or FIFOs."""
-  if path.is_symlink():
+  if _is_symlink_or_junction(path):
     raise UnsafeInputError(f"Refusing symlink: {path}")
+  if _has_raw_symlink_component(root, path):
+    raise UnsafeInputError(f"Refusing symlink component in path: {path}")
   root_resolved = root.resolve()
   abs_path = Path(os.path.normpath(str(path)))
   try:
@@ -137,24 +238,39 @@ def _read_text_bounded(path: Path, root: Path) -> str:
 
 
 def _write_utf8_no_symlink(path: Path, content: str) -> None:
-  if path.is_symlink():
+  if _is_symlink_or_junction(path):
     raise UnsafeInputError(f"Refusing to write through symlink: {path}")
-  path.parent.mkdir(parents=True, exist_ok=True)
-  flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-  for attr in ("O_NOFOLLOW", "O_BINARY"):
+  anchor = Path(path.anchor) if path.anchor else Path(".")
+  for parent in path.parents:
+    if parent == anchor or str(parent) in ("", "."):
+      break
+    if _is_symlink_or_junction(parent):
+      raise UnsafeInputError(f"Refusing to write through symlink parent: {parent}")
+  try:
+    path.parent.mkdir(parents=True, exist_ok=True)
+  except OSError as exc:
+    raise UnsafeInputError(f"Cannot create output directory {path.parent}: {exc.strerror or exc}") from exc
+  flags = os.O_WRONLY | os.O_CREAT
+  for attr in ("O_NOFOLLOW", "O_NONBLOCK", "O_BINARY"):
     flags |= getattr(os, attr, 0)
   try:
     fd = os.open(path, flags, 0o644)
   except OSError as exc:
     if exc.errno in (errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)):
       raise UnsafeInputError(f"Refusing to write through symlink: {path}") from exc
-    raise UnsafeInputError(f"Cannot write {path}: {exc.strerror}") from exc
+    if exc.errno == errno.ENXIO:
+      raise UnsafeInputError(f"Refusing non-regular output file: {path}") from exc
+    raise UnsafeInputError(f"Cannot write {path}: {exc.strerror or exc}") from exc
   try:
     fh = os.fdopen(fd, "wb")
   except Exception:
     os.close(fd)
     raise
   with fh:
+    st = os.fstat(fh.fileno())
+    if not stat.S_ISREG(st.st_mode):
+      raise UnsafeInputError(f"Refusing non-regular output file: {path}")
+    fh.truncate(0)
     fh.write(content.encode("utf-8"))
 
 
@@ -182,7 +298,7 @@ def _discover_prefixes(root: Path, extra: Sequence[str]) -> frozenset[str]:
   prefixes.update(p.strip("/") for p in extra if p.strip("/"))
   if root.is_dir():
     for entry in root.iterdir():
-      if entry.name == ".git" or entry.is_symlink():
+      if entry.name == ".git" or _is_symlink_or_junction(entry):
         continue
       if entry.is_dir():
         prefixes.add(entry.name)
@@ -209,6 +325,8 @@ def _check_target_exists(
 ) -> tuple[str, Path | None]:
   """Return ('ok'|'missing'|'escaped'|'symlink', normalized_abs_or_none)."""
   root_resolved = root.resolve()
+  if _has_raw_symlink_component(root, candidate_abs):
+    return "symlink", None
   norm_str = os.path.normpath(str(candidate_abs))
   norm_path = Path(norm_str)
   try:
@@ -230,6 +348,10 @@ def _parse_range_pair(
 ) -> tuple[int, int] | None:
   if start_str is None:
     return None
+  if len(start_str) > _MAX_LINE_DIGITS or (
+      end_str is not None and len(end_str) > _MAX_LINE_DIGITS
+  ):
+    return (-1, -1)
   start = int(start_str)
   end = int(end_str) if end_str is not None else start
   return start, end
@@ -256,6 +378,14 @@ def _verify_line_and_symbol(
           display_target,
           "Line anchor targets a directory instead of a file.",
       )
+    elif symbol is not None:
+      add_finding(
+          doc_rel,
+          lineno,
+          "Missing Symbol at Anchor",
+          symbol_target,
+          "Symbol anchor targets a directory instead of a file.",
+      )
     return
 
   if line_range is None and symbol is None:
@@ -266,6 +396,15 @@ def _verify_line_and_symbol(
 
   if line_range is not None:
     start, end = line_range
+    if start == -1 and end == -1:
+      add_finding(
+          doc_rel,
+          lineno,
+          "Out-of-Bounds Line Range",
+          display_target,
+          "Referenced line range is invalid or excessively large.",
+      )
+      return
     if start < 1 or end < start or end > total_lines:
       add_finding(
           doc_rel,
@@ -313,6 +452,8 @@ def _iter_target_docs(
 
   for raw_target in targets:
     candidate = raw_target if raw_target.is_absolute() else (root / raw_target)
+    if _has_raw_symlink_component(root, candidate):
+      raise UnsafeInputError(f"Refusing symlink in target path: {raw_target}")
     norm = Path(os.path.normpath(str(candidate)))
     try:
       rel = norm.relative_to(root)
@@ -396,24 +537,60 @@ def scan_drift(
       continue
     scanned_count += 1
 
+    doc_lines = text.splitlines()
+    unclosed_fences: set[int] = set()
     fence_char: str | None = None
     fence_len = 0
+    fence_open_idx: int | None = None
+    fence_saved_skip_level: int | None = None
+    fence_saved_ignore_next = False
     skip_heading_level: int | None = None
     ignore_next_line = False
+    idx = 0
 
-    for lineno, line in enumerate(text.splitlines(), start=1):
-      fence_match = _FENCE_RE.match(line)
-      if fence_match:
-        marker = fence_match.group(1)
-        if fence_char is None:
-          fence_char = marker[0]
-          fence_len = len(marker)
-        elif marker[0] == fence_char and len(marker) >= fence_len:
+    while True:
+      if idx >= len(doc_lines):
+        if fence_open_idx is not None:
+          unclosed_fences.add(fence_open_idx)
+          idx = fence_open_idx + 1
           fence_char = None
           fence_len = 0
-        continue
+          fence_open_idx = None
+          skip_heading_level = fence_saved_skip_level
+          ignore_next_line = fence_saved_ignore_next
+          continue
+        break
+
+      lineno = idx + 1
+      line = doc_lines[idx]
+
       if fence_char is not None:
+        close_match = _FENCE_CLOSE_RE.match(line)
+        if (
+            close_match
+            and close_match.group(1)[0] == fence_char
+            and len(close_match.group(1)) >= fence_len
+        ):
+          fence_char = None
+          fence_len = 0
+          fence_open_idx = None
+        idx += 1
         continue
+
+      if idx not in unclosed_fences:
+        open_match = _FENCE_OPEN_RE.match(line)
+        if open_match:
+          marker, info = open_match.group(1), open_match.group(2)
+          if marker[0] != "`" or "`" not in info:
+            fence_char = marker[0]
+            fence_len = len(marker)
+            fence_open_idx = idx
+            fence_saved_skip_level = skip_heading_level
+            fence_saved_ignore_next = ignore_next_line
+            idx += 1
+            continue
+
+      idx += 1
 
       heading_match = _HEADING_RE.match(line)
       if heading_match:
@@ -421,7 +598,7 @@ def scan_drift(
         title = _normalize_heading(heading_match.group(2))
         if skip_heading_level is not None and level <= skip_heading_level:
           skip_heading_level = None
-        if title in skip_section_set:
+        if skip_heading_level is None and title in skip_section_set:
           skip_heading_level = level
           ignore_next_line = False
           continue
@@ -436,22 +613,26 @@ def scan_drift(
       if ignore_next_line:
         ignore_next_line = False
         continue
-      if IGNORE_MARKER in line:
-        continue
 
       code_spans = [m.span() for m in _INLINE_CODE_RE.finditer(line)]
 
       def _inside_code_span(pos: int, _spans=code_spans) -> bool:
         return any(start <= pos < end for start, end in _spans)
 
+      if any(
+          not _inside_code_span(m.start())
+          for m in _IGNORE_COMMENT_RE.finditer(line)
+      ):
+        continue
+
       # Check 1: Markdown links whose '[' is outside inline backtick spans.
       link_label_spans: list[tuple[int, int]] = []
-      for link_match in _LINK_RE.finditer(line):
-        if _inside_code_span(link_match.start()):
+      for link_start, label_text, label_span, dest_raw in _iter_markdown_links(line):
+        if _inside_code_span(link_start):
           continue
-        label_raw = link_match.group(1).strip()
-        target_raw = link_match.group(2).strip()
-        link_label_spans.append(link_match.span(1))
+        label_raw = label_text.strip()
+        target_raw = dest_raw.strip()
+        link_label_spans.append(label_span)
 
         if (
             target_raw.startswith(("http://", "https://", "mailto:", "ftp://", "#"))
@@ -459,11 +640,11 @@ def scan_drift(
         ):
           continue
 
-        no_query = target_raw.split("?", 1)[0]
-        if "#" in no_query:
-          path_part, fragment = no_query.split("#", 1)
+        if "#" in target_raw:
+          path_and_query, fragment = target_raw.split("#", 1)
         else:
-          path_part, fragment = no_query, ""
+          path_and_query, fragment = target_raw, ""
+        path_part = path_and_query.split("?", 1)[0]
         if not path_part:
           continue
         if "\x00" in path_part:
@@ -540,8 +721,7 @@ def scan_drift(
         if not path_m:
           continue
         rel_str = path_m.group(1)
-        top_prefix = rel_str.split("/", 1)[0]
-        if top_prefix not in prefixes:
+        if not any(rel_str == p or rel_str.startswith(p + "/") for p in prefixes):
           continue
         if "\\" in rel_str or "\x00" in rel_str:
           continue
@@ -596,7 +776,7 @@ def scan_drift(
 
 
 def format_markdown(report: dict[str, object]) -> str:
-  """Render drift findings in EGM egm-drift-report Markdown format."""
+  """Render deterministic drift findings in structured Markdown format."""
   findings = report["findings"]
   assert isinstance(findings, list)
   if not findings:

@@ -108,8 +108,16 @@ def child_traces(trace: list[dict]) -> dict[str, list[dict]]:
         item = payload.get("item")
         if isinstance(item, dict) and item.get("type") == "SubAgentActivity":
             activities.append(item)
-    started = {a["agent_thread_id"] for a in activities if a.get("kind") == "started"}
-    completed = {a["agent_thread_id"] for a in activities if a.get("kind") == "completed"}
+    started = {
+        a["agent_thread_id"] for a in activities
+        if a.get("kind") == "started"
+        and isinstance(a.get("agent_thread_id"), str) and a["agent_thread_id"]
+    }
+    completed = {
+        a["agent_thread_id"] for a in activities
+        if a.get("kind") == "completed"
+        and isinstance(a.get("agent_thread_id"), str) and a["agent_thread_id"]
+    }
     assert started, "No native SubAgentActivity launch evidence; check CLI trace schema"
     assert started <= completed, "Native reviewers did not all complete"
     children = {thread_id: read_trace(thread_id) for thread_id in started}
@@ -137,12 +145,40 @@ def assert_isolated_spawns(trace: list[dict]) -> None:
             and payload["name"].split("__")[-1] == "spawn_agent"
             and isinstance(payload.get("arguments"), str)
         ):
-            parsed = json.loads(payload["arguments"])
+            try:
+                parsed = json.loads(payload["arguments"])
+            except json.JSONDecodeError as exc:
+                raise AssertionError("spawn_agent arguments must be valid JSON") from exc
             assert isinstance(parsed, dict), "spawn_agent arguments must be a JSON object"
             spawns.append(parsed)
     assert spawns, "No native spawn tool arguments retained in trace"
     assert all(s.get("fork_context") is False or s.get("fork_turns") == "none"
                for s in spawns), "Reviewer inherited parent turns"
+
+
+def _read_head_no_symlink(path: pathlib.Path, limit: int = 4096) -> str | None:
+    import os
+    import stat
+
+    flags = os.O_RDONLY
+    for attr in ("O_NOFOLLOW", "O_NONBLOCK", "O_BINARY"):
+        flags |= getattr(os, attr, 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError:
+        return None
+    try:
+        fh = os.fdopen(fd, "rb")
+    except Exception:
+        os.close(fd)
+        return None
+    try:
+        with fh:
+            if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
+                return None
+            return fh.read(limit).decode("utf-8", errors="replace")
+    except OSError:
+        return None
 
 
 def successful_reads(trace: list[dict]) -> set[pathlib.Path]:
@@ -177,7 +213,7 @@ def successful_reads(trace: list[dict]) -> set[pathlib.Path]:
             if not isinstance(command, dict):
                 continue
             if command.get("type") == "read" and isinstance(command.get("path"), str) and command["path"]:
-                if exit_code == 0:
+                if type(exit_code) is int and exit_code == 0:
                     paths.add((cwd / command["path"]).resolve())
             elif command.get("type") == "unknown":
                 # Codex labels compound shell commands as unknown. Inspect
@@ -205,13 +241,8 @@ def successful_reads(trace: list[dict]) -> set[pathlib.Path]:
                         continue
                     for arg in args[1:]:
                         path = pathlib.Path(arg).resolve()
-                        if not path.is_file():
-                            continue
-                        try:
-                            with path.open("rb") as fh:
-                                raw_bytes = fh.read(4096)
-                            contents = raw_bytes.decode("utf-8", errors="replace")
-                        except OSError:
+                        contents = _read_head_no_symlink(path, 4096)
+                        if contents is None:
                             continue
                         evidence = contents[:200]
                         if evidence and evidence in output:

@@ -31,8 +31,13 @@ import yaml
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[1]
 MAX_INPUT_BYTES = 10 * 1024 * 1024  # 10 MiB cap per input file.
 
-_INLINE_FLAGS_RE = re.compile(r"^(?:\(\?[aiLmsux]+(?:-[imsx]+)?\))+")
-_LOOKAHEAD_SCAN_RE = re.compile(r"\(\?=\.[*+]")
+_INLINE_FLAGS_RE = re.compile(r"^(?:\(\?([aiLmsux]+)(?:-([imsx]+))?\))+")
+_LOOKAHEAD_SCAN_RE = re.compile(
+    r"\(\?[=!](?:\(\?:)?(?:\.|\[(?:\\s\\S|\\S\\s|\\d\\D|\\w\\W)\])[*+]"
+)
+_NESTED_QUANTIFIER_RE = re.compile(
+    r"\((?:\?:)?[^()\\]*(?:\\.|[^()\\])*(?:[*+]|\{\d+,\})[^()]*\)(?:[*+]|\{\d+,\})"
+)
 _REDOS_PROBES: tuple[tuple[str, str], ...] = (
     ("spaces", "a " * 12000 + "END"),
     ("words", "review finding blocker major " * 1000 + "END"),
@@ -40,7 +45,24 @@ _REDOS_PROBES: tuple[tuple[str, str], ...] = (
     ("lines", "Line: example text without trigger\n" * 800),
     ("digits", "1234567890 " * 2500),
     ("punct", "(foo) [bar] **baz** `qux` : - / " * 800),
+    ("runs", "a" * 20 + "!"),
 )
+
+
+def _has_multiline_flag(pattern: str) -> bool:
+  multiline = False
+  pos = 0
+  while True:
+    m = re.match(r"\(\?([aiLmsux]+)(?:-([imsx]+))?\)", pattern[pos:])
+    if not m:
+      break
+    pos_flags, neg_flags = m.group(1), m.group(2) or ""
+    if "m" in pos_flags:
+      multiline = True
+    if "m" in neg_flags:
+      multiline = False
+    pos += m.end()
+  return multiline
 
 
 def _check_regex_safety(
@@ -48,16 +70,54 @@ def _check_regex_safety(
     pattern: str,
     max_regex_ms: float,
 ) -> tuple[list[str], float]:
-  """Check regex for unanchored lookahead scans and worst-case probe latency."""
+  """Check regex for unanchored lookahead scans, nested quantifiers, and latency."""
+  import signal
+  import threading
+
   issues: list[str] = []
   body = _INLINE_FLAGS_RE.sub("", pattern)
-  # Flag unanchored (?=.* / (?=.+ scans that cause quadratic backtracking.
-  if _LOOKAHEAD_SCAN_RE.search(body) and not body.startswith((r"\A", "^")):
+  multiline = _has_multiline_flag(pattern) or bool(compiled.flags & re.MULTILINE)
+  is_anchored = body.startswith(r"\A") or (body.startswith("^") and not multiline)
+  # Flag unanchored lookahead scans (positive, negative, grouped, char-class).
+  if _LOOKAHEAD_SCAN_RE.search(body) and not is_anchored:
     issues.append(f"unanchored lookahead scan in regex {pattern!r} (prefix with \\A)")
+  if _NESTED_QUANTIFIER_RE.search(body):
+    issues.append(f"nested quantifier risk in regex {pattern!r}")
+  if issues:
+    return issues, 0.0
+
+  use_alarm = (
+      hasattr(signal, "SIGALRM")
+      and hasattr(signal, "setitimer")
+      and threading.current_thread() is threading.main_thread()
+  )
+  alarm_secs = max(max_regex_ms * 4.0, 250.0) / 1000.0
+
+  def _on_timeout(_signum: int, _frame: object) -> None:
+    raise TimeoutError(f"regex timed out after {alarm_secs * 1000.0:.0f}ms")
+
   worst_ms = 0.0
   for probe_name, payload in _REDOS_PROBES:
+    prev_handler = None
     t0 = time.perf_counter()
-    compiled.search(payload)
+    try:
+      if use_alarm:
+        prev_handler = signal.signal(signal.SIGALRM, _on_timeout)
+        signal.setitimer(signal.ITIMER_REAL, alarm_secs)
+      compiled.search(payload)
+    except TimeoutError:
+      elapsed_ms = (time.perf_counter() - t0) * 1000.0
+      worst_ms = max(worst_ms, elapsed_ms)
+      issues.append(
+          f"regex exceeded {max_regex_ms:.1f}ms budget (timed out at {elapsed_ms:.1f}ms on "
+          f"{probe_name!r} probe): {pattern!r}"
+      )
+      break
+    finally:
+      if use_alarm:
+        signal.setitimer(signal.ITIMER_REAL, 0.0)
+        if prev_handler is not None:
+          signal.signal(signal.SIGALRM, prev_handler)
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     if elapsed_ms > worst_ms:
       worst_ms = elapsed_ms

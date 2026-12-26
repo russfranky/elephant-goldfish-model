@@ -95,8 +95,8 @@ to audit co-located `test_scenarios.yaml` files across `skills/` and
 JSONL responses using `pass@k`, `pass^k`, and per-assertion partial credit:
 
 ```bash
-# Audit scenario schemas, regexes, rule paths, and negative-assertion floor
-python3 scripts/eval_scenarios.py audit --min-negative-per-skill 2
+# Audit scenario schemas, regexes, ReDoS budget, rule paths, and negative-assertion floor
+python3 scripts/eval_scenarios.py audit --min-negative-per-skill 2 --max-regex-ms 50
 
 # Export scenarios for an external harness
 python3 scripts/eval_scenarios.py export --skill egm-drift-report --output scenarios.jsonl

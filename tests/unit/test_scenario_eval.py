@@ -969,6 +969,18 @@ scenarios:
   errs = rep["skills"][0]["errors"]
   assert any("unanchored lookahead" in e for e in errs)
 
+  for bypass_pat, expected_msg in (
+      (r"(?ms)^(?=.*alpha)(?=.*beta)", "unanchored lookahead"),
+      (r"(?ms)^(?=(?:.*alpha))", "unanchored lookahead"),
+      (r"(?ms)^(?!.*alpha)END", "unanchored lookahead"),
+      (r"(a+)+$", "nested quantifier"),
+  ):
+    import re as _re
+    issues, _ = eval_scenarios._check_regex_safety(
+        _re.compile(bypass_pat), bypass_pat, 50.0
+    )
+    assert any(expected_msg in issue for issue in issues), (bypass_pat, issues)
+
   # Deterministically verify the runtime budget check on an anchored regex.
   anchored_repo = tmp_path / "anchored_repo"
   anchored_dir = anchored_repo / "skills" / "slow-skill"

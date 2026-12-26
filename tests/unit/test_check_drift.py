@@ -224,3 +224,130 @@ def test_real_repo_active_designs_pass_cleanly(capsys: pytest.CaptureFixture[str
   assert out["ok"] is True
   assert out["totals"]["findings"] == 0
   assert out["files_scanned"] >= 5
+
+
+def test_iteration8_adversarial_edge_cases(tmp_path: Path) -> None:
+  repo = _make_repo(tmp_path)
+  (repo / "src" / "app(1).py").write_text("ok = True\n", encoding="utf-8")
+  (repo / "foo" / "bar").mkdir(parents=True)
+  (repo / "foo" / "bar" / "real.py").write_text("x = 1\n", encoding="utf-8")
+
+  # Unclosed fence must NOT silently hide drift below it.
+  (repo / "docs" / "designs" / "unclosed.md").write_text(
+      "```python\nforgot to close\n\n[gone](missing.md)\n`src/gone.py`\n",
+      encoding="utf-8",
+  )
+  rep_unclosed = check_drift.scan_drift(repo, [Path("docs/designs/unclosed.md")])
+  assert [(f["category"], f["target"]) for f in rep_unclosed["findings"]] == [
+      ("Broken Relative Link", "missing.md"),
+      ("Missing File", "src/gone.py"),
+  ]
+
+  # Nested fence info-string line must not close outer fence prematurely.
+  (repo / "docs" / "designs" / "nested.md").write_text(
+      "```markdown\n```python\nx = 1\n`src/fake_inside.py`\n```\n[real_broken](../../src/missing.py)\n```\n",
+      encoding="utf-8",
+  )
+  rep_nested = check_drift.scan_drift(repo, [Path("docs/designs/nested.md")])
+  assert [(f["category"], f["target"]) for f in rep_nested["findings"]] == [
+      ("Broken Relative Link", "../../src/missing.py"),
+  ]
+  # Re-test strictly: outer backtick fence of len 3 closes on line 3 in CommonMark,
+  # whereas a len-4 outer fence keeps inner len-3 fences isolated.
+  (repo / "docs" / "designs" / "nested4.md").write_text(
+      "````markdown\n```python\nx = 1\n`src/fake_inside.py`\n```\n````\n[real_broken](../../src/missing.py)\n",
+      encoding="utf-8",
+  )
+  rep_nested4 = check_drift.scan_drift(repo, [Path("docs/designs/nested4.md")])
+  assert [(f["category"], f["target"]) for f in rep_nested4["findings"]] == [
+      ("Broken Relative Link", "../../src/missing.py"),
+  ]
+
+  # Links with titles, balanced parens, ?query#L... fragments, and huge ranges.
+  (repo / "docs" / "designs" / "links.md").write_text(
+      "\n".join([
+          '[titled](../../src/missing.py "Old doc")',
+          "[query_anchor](../../src/app.py?plain=1#L999-L1000)",
+          "[paren_ok](../../src/app(1).py)",
+          f"[huge](../../src/app.py#L{'9' * 5000})",
+          "Dir sym: `src/::missing_fn` and [`other_sym`](../../src)",
+      ])
+      + "\n",
+      encoding="utf-8",
+  )
+  rep_links = check_drift.scan_drift(repo, [Path("docs/designs/links.md")])
+  assert [(f["category"], f["target"]) for f in rep_links["findings"]] == [
+      ("Broken Relative Link", "../../src/missing.py"),
+      ("Out-of-Bounds Line Range", "../../src/app.py?plain=1#L999-L1000"),
+      ("Out-of-Bounds Line Range", f"../../src/app.py#L{'9' * 5000}"),
+      ("Missing Symbol at Anchor", "../../src::other_sym"),
+      ("Missing Symbol at Anchor", "src/::missing_fn"),
+  ]
+
+  # Prose mentioning "status proposed" must NOT trigger --skip-proposed.
+  (repo / "docs" / "designs" / "prose_status.md").write_text(
+      "# Active Design\n\nTracks the status proposed by the caller.\n\n`src/real_missing.py`\n",
+      encoding="utf-8",
+  )
+  rep_prose = check_drift.scan_drift(
+      repo, [Path("docs/designs/prose_status.md")], skip_proposed=True
+  )
+  assert rep_prose["files_scanned"] == 1
+  assert [f["target"] for f in rep_prose["findings"]] == ["src/real_missing.py"]
+
+  # Bare substring `egm-drift:ignore` in inline code must NOT suppress the line.
+  (repo / "docs" / "designs" / "ignore_abuse.md").write_text(
+      "Mentioning `egm-drift:ignore` hides `src/real_missing.py`.\n"
+      "Multi-backtick: `` `src/inside_multi.py` `` and `[x](missing.md)`.\n",
+      encoding="utf-8",
+  )
+  rep_ignore = check_drift.scan_drift(repo, [Path("docs/designs/ignore_abuse.md")])
+  assert [f["target"] for f in rep_ignore["findings"]] == ["src/real_missing.py"]
+
+  # Nested same-name --skip-section heading must stay skipped until outer level exits.
+  (repo / "docs" / "designs" / "skip_nested.md").write_text(
+      "## Deferred\n### Deferred\n`src/skip1.py`\n### Still Deferred\n`src/skip2.py`\n## Active\n`src/check_me.py`\n",
+      encoding="utf-8",
+  )
+  rep_skip = check_drift.scan_drift(
+      repo, [Path("docs/designs/skip_nested.md")], skip_sections=["Deferred"]
+  )
+  assert [f["target"] for f in rep_skip["findings"]] == ["src/check_me.py"]
+
+  # Multi-segment --root-prefix works.
+  (repo / "docs" / "designs" / "prefix.md").write_text(
+      "`foo/bar/real.py` and `foo/bar/missing.py`\n", encoding="utf-8"
+  )
+  rep_pref = check_drift.scan_drift(
+      repo, [Path("docs/designs/prefix.md")], root_prefixes=["foo/bar"]
+  )
+  assert [f["target"] for f in rep_pref["findings"]] == ["foo/bar/missing.py"]
+
+  # Pre-normpath symlink component in `symdir/../src/app.py` is rejected.
+  symdir = repo / "symdir"
+  symdir.symlink_to(tmp_path)
+  status, _ = check_drift._check_target_exists(repo, repo / "symdir" / ".." / "src" / "app.py")
+  assert status == "symlink"
+
+  # --output guards: symlink parent, non-dir parent, FIFO.
+  sym_out_dir = tmp_path / "sym_out_dir"
+  other_dir = tmp_path / "other_dir"
+  other_dir.mkdir()
+  sym_out_dir.symlink_to(other_dir)
+  assert check_drift.main([
+      "--repo-root", str(repo), "--output", str(sym_out_dir / "out.json"),
+      "docs/designs/prefix.md",
+  ]) == 2
+  regular_file = tmp_path / "not_a_dir"
+  regular_file.write_text("x", encoding="utf-8")
+  assert check_drift.main([
+      "--repo-root", str(repo), "--output", str(regular_file / "out.json"),
+      "docs/designs/prefix.md",
+  ]) == 2
+  if hasattr(os, "mkfifo"):
+    fifo_out = tmp_path / "out.fifo"
+    os.mkfifo(fifo_out)
+    assert check_drift.main([
+        "--repo-root", str(repo), "--output", str(fifo_out),
+        "docs/designs/prefix.md",
+    ]) == 2

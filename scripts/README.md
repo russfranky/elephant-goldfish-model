@@ -16,9 +16,9 @@ calls, and are excluded from packaged runtime plugins.
 | [`eval_scenarios.py`](eval_scenarios.py) | Offline `audit`, `export`, and deterministic `grade` runner for co-located `test_scenarios.yaml` suites | Python 3.10+ stdlib + PyYAML |
 | [`check_drift.py`](check_drift.py) | Offline deterministic spec-to-code drift verifier (links, missing files, line ranges, symbols) | Python 3.10+ stdlib |
 
-All commands exit `0` on success and non-zero (`1` on validation, drift, or
-threshold failure, `2` on invalid CLI arguments or unsafe/unreadable drift
-inputs) on error.
+All commands exit `0` on success and non-zero (`1` on validation, drift,
+threshold, or `eval_scenarios.py` argument errors; `2` on invalid `argparse`
+CLI arguments or unsafe/unreadable drift inputs) on error.
 
 ## Usage
 
@@ -87,8 +87,9 @@ python3 scripts/eval_scenarios.py grade \
 Each line in `responses.jsonl` must be a JSON object with `skill`,
 `scenario_id`, optional positive integer `trial` (default `1`), and either
 `response` (single-turn string) or `responses` (list matching turn count).
-`--max-regex-ms` flags unanchored lookahead scans (`(?=.*` / `(?=.+` without
-`\A` or `^`) and bounds runtime across six deterministic non-matching probes.
+`--max-regex-ms` flags unanchored lookahead scans (without `\A`, or `^` when
+multiline `(?m)` is off), nested-quantifier patterns, and bounds runtime across
+deterministic non-matching probes.
 `--per-skill-fail-under` checks each skill present in `--responses`.
 Pass `--repo-root <path>` to target another checkout, `--skill <name>` to
 filter, or `--json` for structured output (`pass@k`, `pass^k`, assertion partial
@@ -111,8 +112,8 @@ Flags:
 - `--skip-proposed`: Skip documents whose first 30 lines declare `Status:` as `Draft`, `Proposed`, `Proposal`, `Not planned`, `RFC`, `Deprecated`, or `Superseded`.
 - `--skip-section NAME`: Repeatable, case-insensitive heading name to skip (for example `Deferred`).
 - `--root-prefix DIR`: Additional top-level directory prefix to recognize in backticked paths.
-- `--json`: Emit structured JSON report (`findings`, `files_scanned`, `files_skipped`, `truncated`, `totals`).
-- `--output PATH`: Optional output file path (refuses symlinks).
+- `--json`: Emit structured JSON report (`ok`, `findings`, `files_scanned`, `files_skipped`, `truncated`, `totals`).
+- `--output PATH`: Optional output file path (refuses symlinks and non-regular files).
 
 Checks `Broken Relative Link`, `Missing File`, `Out-of-Bounds Line Range`, and
 `Missing Symbol at Anchor` (skipping index files `README.md`, `SITEMAP.md`,

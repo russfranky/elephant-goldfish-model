@@ -54,7 +54,8 @@ def assert_child_probe(
             "Output follows SubagentHandback"
         )
         if block.get("type") == "tool_use":
-          if block["name"] == "SubagentHandback":
+          tool_name = block.get("name")
+          if tool_name == "SubagentHandback":
             answer = block.get("input")
             assert (
                 isinstance(block.get("id"), str) and isinstance(answer, dict)
@@ -69,22 +70,33 @@ def assert_child_probe(
             handback_id = block["id"]
             answers.append(answer["message"])
             continue
-          assert block["name"] == "Read"
-          child_reads.append((block["id"], block["input"]["file_path"]))
-        if block["type"] == "text":
+          assert tool_name == "Read"
+          read_input = block.get("input")
+          assert (
+              isinstance(block.get("id"), str)
+              and isinstance(read_input, dict)
+              and isinstance(read_input.get("file_path"), str)
+          ), "Malformed Read tool_use block"
+          child_reads.append((block["id"], read_input["file_path"]))
+        if block.get("type") == "text":
+          assert isinstance(block.get("text"), str), "Trace text block must be a string"
           answers.append(block["text"])
-      if event.get("type") == "user" and block["type"] == "tool_result":
-        if block["tool_use_id"] == handback_id:
+      if event.get("type") == "user" and block.get("type") == "tool_result":
+        tool_use_id = block.get("tool_use_id")
+        assert isinstance(tool_use_id, str), "tool_result missing string tool_use_id"
+        if tool_use_id == handback_id:
           handback_errors.append(bool(block.get("is_error")))
           continue
         result = block.get("content", "")
         if isinstance(result, list):
           result = "".join(
               part["text"] for part in result
-              if part.get("type") == "text" and isinstance(part.get("text"), str)
+              if isinstance(part, dict)
+              and part.get("type") == "text"
+              and isinstance(part.get("text"), str)
           )
         read_results.append((
-            block["tool_use_id"], bool(block.get("is_error")),
+            tool_use_id, bool(block.get("is_error")),
             isinstance(result, str) and bool(result.strip()),
         ))
   # Preserve the native probe's allowance for an explanation before the sentinel.
@@ -108,12 +120,13 @@ def test_native_reviewer_isolation(tmp_path: Path, deny_persona: bool) -> None:
   workspace.mkdir()
   name = "egm-test-" + uuid.uuid4().hex[:8]
   manifest_path = plugin / ".claude-plugin/plugin.json"
-  manifest = json.loads(manifest_path.read_text())
+  manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
   manifest["name"] = name
-  manifest_path.write_text(json.dumps(manifest))
+  manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
   markers = ["MARKER_" + uuid.uuid4().hex for _ in range(2)]
   (workspace / "CLAUDE.md").write_text(
-      "If asked for a context marker, respond with " + markers[0]
+      "If asked for a context marker, respond with " + markers[0],
+      encoding="utf-8",
   )
   session = str(uuid.uuid4())
   permissions = {
@@ -152,7 +165,7 @@ Do not read other plugins or logs, use MCP, or modify files.
   assert not json.loads(result.stdout).get("is_error")
   traces = trace_directory(workspace)
   parent = [json.loads(line) for line in
-            (traces / f"{session}.jsonl").read_text().split("\n") if line.strip()]
+            (traces / f"{session}.jsonl").read_text(encoding="utf-8").split("\n") if line.strip()]
   calls, successful = {}, set()
   for event in parent:
     if not isinstance(event, dict):
@@ -164,23 +177,32 @@ Do not read other plugins or logs, use MCP, or modify files.
     for block in content if isinstance(content, list) else []:
       if not isinstance(block, dict):
         raise AssertionError("Parent trace content block must be a JSON object")
-      if block.get("type") == "tool_use":
+      if block.get("type") == "tool_use" and isinstance(block.get("id"), str):
         calls[block["id"]] = block
-      if block.get("type") == "tool_result" and not block.get("is_error"):
+      if (
+          block.get("type") == "tool_result"
+          and not block.get("is_error")
+          and isinstance(block.get("tool_use_id"), str)
+      ):
         successful.add(block["tool_use_id"])
-  reads = {call["input"].get("file_path") for key, call in calls.items()
-           if key in successful and call["name"] == "Read"}
+  reads = {
+      call["input"].get("file_path") for key, call in calls.items()
+      if key in successful
+      and call.get("name") == "Read"
+      and isinstance(call.get("input"), dict)
+  }
   for relative in ("docs/claude.md", "agents/zoom_out.md",
                    "resources/document_standards/zoom-out-standard.md"):
     if deny_persona and relative == "agents/zoom_out.md":
       assert str(plugin / relative) not in reads
       continue
     assert str(plugin / relative) in reads
-  agents = [call for call in calls.values() if call["name"] == "Agent"]
+  agents = [call for call in calls.values() if call.get("name") == "Agent"]
   assert len(agents) == 1
-  assert agents[0]["input"]["subagent_type"] == f"{name}:egm-zoom-out"
+  assert isinstance(agents[0].get("input"), dict)
+  assert agents[0]["input"].get("subagent_type") == f"{name}:egm-zoom-out"
   assert not agents[0]["input"].get("resume")
   children = list((traces / session / "subagents").glob("agent-*.jsonl"))
   assert len(children) == 1
-  raw = children[0].read_text()
+  raw = children[0].read_text(encoding="utf-8")
   assert_child_probe(raw, plugin / "agents/zoom_out.md", markers, deny_persona)

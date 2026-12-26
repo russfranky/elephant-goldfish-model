@@ -204,3 +204,46 @@ def test_successful_reads_bounds_head_read_for_large_files(tmp_path: Path) -> No
     }]
     assert successful_reads(trace) == {big_file.resolve()}
 
+
+def test_codex_rejects_bool_float_exit_code_and_malformed_spawns(tmp_path: Path) -> None:
+    mod = runpy.run_path(str(ROOT / "tests/integration/test_codex.py"))
+    guide = tmp_path / "secret.md"
+    guide.write_text("secret\n", encoding="utf-8")
+    for bad_exit in (False, 0.0):
+        trace = [{
+            "type": "event_msg",
+            "payload": {
+                "type": "item_completed",
+                "item": {
+                    "type": "CommandExecution",
+                    "status": "completed",
+                    "exit_code": bad_exit,
+                    "cwd": tmp_path.as_uri(),
+                    "parsed_cmd": [{"type": "read", "path": "secret.md"}],
+                    "aggregated_output": "secret\n",
+                },
+            },
+        }]
+        assert mod["successful_reads"](trace) == set()
+
+    bad_activity = [{
+        "type": "event_msg",
+        "payload": {
+            "type": "item_completed",
+            "item": {"type": "SubAgentActivity", "kind": "started", "agent_thread_id": 123},
+        },
+    }]
+    with pytest.raises(AssertionError, match="No native SubAgentActivity"):
+        mod["child_traces"](bad_activity)
+
+    bad_spawn = [{
+        "type": "response_item",
+        "payload": {
+            "type": "function_call",
+            "name": "multi__spawn_agent",
+            "arguments": "{not-json",
+        },
+    }]
+    with pytest.raises(AssertionError, match="valid JSON"):
+        mod["assert_isolated_spawns"](bad_spawn)
+
