@@ -13,14 +13,14 @@ verification across the EGM skill suite, scripts, packages, and website. See
 | Scenario audit | `python3 scripts/eval_scenarios.py audit --min-negative-per-skill 2 --max-regex-ms 50` | Schema, regex, ReDoS budget, rule-path, and negative-assertion floor across all skills. |
 | Segment validation | `python3 scripts/validate_segment.py --allow-template docs/users/_template` | Privacy-safe structural and contamination checks for Target User templates. |
 | Drift verification | `python3 scripts/check_drift.py docs/designs/ --skip-proposed --skip-section Deferred` | Deterministic link, missing-file, line-range, and symbol-anchor drift checks. |
-| Plugin packaging | `python3 scripts/pack_plugin.py --target claude --output /tmp/egm-claude` | Reproducible runtime ZIP assembly (`claude` and `openai`). |
+| Plugin packaging | `python3 scripts/pack_plugin.py --target claude --output "$(mktemp -d)"` | Reproducible runtime ZIP assembly (`claude` and `openai`). |
 | Website & docs | `cd site && npm ci && npm test && npm run check && npm run build && npm run check:docs` | Node tests, Astro typecheck, static build, link/export validation, and Pagefind index. |
 
 ---
 
 ## Setup
 
-Install Node.js 22 or newer for the offline scope-advisory workflow tests.
+Install Node.js 22.23.4 or newer for the offline scope-advisory workflow tests and `site/` verification.
 These execute the workflow's JavaScript against a fake GitHub API.
 
 ### A. Python Environment Setup
@@ -135,8 +135,8 @@ Build deterministic runtime archives for Claude and OpenAI and inspect the
 ZIP listing (or run `pytest tests/unit/test_packaging.py`):
 
 ```bash
-python3 scripts/pack_plugin.py --target claude --output /tmp/egm-claude
-python3 scripts/pack_plugin.py --target openai --output /tmp/egm-openai
+python3 scripts/pack_plugin.py --target claude --output "$(mktemp -d)"
+python3 scripts/pack_plugin.py --target openai --output "$(mktemp -d)"
 ```
 
 ### Website & Docs Verification
@@ -159,7 +159,7 @@ rm -f /tmp/egm-without-analytics.html
 
 ## Lint
 
-CI lints Python with `ruff` and the workflows with `actionlint`. Run both locally:
+CI lints Python with `ruff` and the workflows with `actionlint`. Install `actionlint` separately if not already on `PATH` (for example `brew install actionlint` or `go install github.com/rhysd/actionlint/cmd/actionlint@latest`). Run both locally:
 
 ```bash
 python -m pip install --group lint && ruff check .

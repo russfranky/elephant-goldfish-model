@@ -65,6 +65,8 @@ def test_prepare_exact_archives(release: dict, tmp_path: Path) -> None:
     assert f"Declared source: `{commit}`" in notes
     assert "Local source identity is caller-supplied and is not verified by this script." in notes
     assert "Publish only workflow-built candidates after exact-artifact checks." in notes
+    assert "--repo russfranky/elephant-goldfish-model" in notes
+    assert "--signer-workflow russfranky/elephant-goldfish-model/.github/workflows/release.yml" in notes
     with pytest.raises(FileExistsError):
         release["prepare"](ROOT, f"v{version}", destination, commit)
 

@@ -351,3 +351,30 @@ def test_iteration8_adversarial_edge_cases(tmp_path: Path) -> None:
         "--repo-root", str(repo), "--output", str(fifo_out),
         "docs/designs/prefix.md",
     ]) == 2
+
+
+def test_unclosed_fences_linear_time_and_absolute_links_rejected(
+    tmp_path: Path,
+) -> None:
+  import time
+
+  repo = _make_repo(tmp_path)
+  # 6,000 repeated unclosed fence openers used to take ~4.85s (O(N^2)); O(N) stays <0.5s.
+  dos_doc = repo / "docs" / "designs" / "dos_fences.md"
+  dos_doc.write_text("```python\n" * 6000 + "[gone](missing.md)\n", encoding="utf-8")
+  t0 = time.perf_counter()
+  rep_dos = check_drift.scan_drift(repo, [Path("docs/designs/dos_fences.md")])
+  elapsed = time.perf_counter() - t0
+  assert elapsed < 0.5, f"Unclosed-fence scan took {elapsed:.3f}s (expected <0.5s)"
+  assert [(f["category"], f["target"]) for f in rep_dos["findings"]] == [
+      ("Broken Relative Link", "missing.md"),
+  ]
+
+  # Absolute POSIX link targeting an existing file must be rejected as Broken Relative Link.
+  existing_abs = (repo / "src" / "app.py").resolve().as_posix()
+  abs_doc = repo / "docs" / "designs" / "abs_link.md"
+  abs_doc.write_text(f"[abs]({existing_abs})\n", encoding="utf-8")
+  rep_abs = check_drift.scan_drift(repo, [Path("docs/designs/abs_link.md")])
+  assert len(rep_abs["findings"]) == 1
+  assert rep_abs["findings"][0]["category"] == "Broken Relative Link"
+  assert "absolute" in str(rep_abs["findings"][0]["detail"]).lower()

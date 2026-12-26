@@ -1,8 +1,10 @@
 # Execution Instructions
 
 This file holds bundled execution rules shared across multiple Elephant-Goldfish
-Model (EGM) skills, plus drafting-only rules used strictly by `egm-draft`. Only
-apply the sections referenced by the active skill.
+Model (EGM) skills, plus drafting-only rules used strictly by `egm-draft`.
+*Plugin-Root Resource Paths* and *Untrusted Content & Prompt-Injection Boundary*
+always apply when this file is loaded; apply the remaining sections only where
+referenced by the active skill.
 
 ## Plugin-Root Resource Paths
 

@@ -48,3 +48,5 @@ Document a codebase, make targeted changes, and check whether code matches the p
 - [Check for drift](/skills/egm-drift-report) `/egm-drift-report`
 
   Compare documents with the current source code.
+
+In Antigravity CLI (`agy`) and Claude Code, prefix these commands with `/egm:` (for example `/egm:egm-review`). In ChatGPT on web or desktop, the OpenAI package also includes [`egm-in-chat`](https://github.com/russfranky/elephant-goldfish-model/blob/main/openai/skills/egm-in-chat/SKILL.md) for conversation-only review without a shell.

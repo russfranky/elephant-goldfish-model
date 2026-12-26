@@ -15,6 +15,8 @@ Installing EGM does not require you to write software. Review workflows require 
 
 ## Start with a software idea
 
+In Antigravity CLI (`agy`) and Claude Code, use the `/egm:` prefix (for example `/egm:egm-brainstorm`). In Codex, select the skill from the picker. In `omp`, use `/skill:egm-<command>`.
+
 Describe the problem, who it affects, and what you know. For example:
 
 ```text

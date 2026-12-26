@@ -13,8 +13,8 @@ intuition for using them.
 
 If you do nothing else with EGM, do that a few times to see if you're getting
 better responses out of the LLMs than you were before. Other than your time,
-it's free, you don't have to install anything, and the instructions are labeled
-1 to N.
+it's free, you don't have to install anything, and the instructions in Dave
+Rensin's article are labeled 1 to N.
 
 If you like what that's doing for you, you'll start to notice some things. You
 won't like copy-pasting your prompts all the time. You'll see some repetition
@@ -66,8 +66,8 @@ The "core" workflow looks like:
     artifact.
 
 2.  **`/egm-draft`**: Drafts a design doc. This command turns a concept brief or
-    initial idea into a formal markdown design doc under `docs/designs/`, section
-    by section.
+    initial idea into `design_draft.md`, section by section, which you then save
+    under `docs/designs/<feature>.md` once ready.
 
 3.  **`/egm-review`**: Reviews a design with **Goldfish**. Performs a
     multi-stage review of a design doc in a fresh, zero-context session to
@@ -158,9 +158,9 @@ We recommend EGM project directories look something like this:
 
 ```text
 path/to/project
-├── _agents/                   # (optional, but recommended)
+├── .agents/                   # (optional, but recommended)
 │   └── skills
-│       └── <project>_elephant # Custom skill to load project context.
+│       └── <project>-elephant # Custom skill to load project context.
 │           └── SKILL.md
 └── docs/
     └── designs/               # EGM design directory

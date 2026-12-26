@@ -23,8 +23,12 @@ the aligned problem and requirements from the brainstorm phase.
 
 ## Execution Constraints (CRITICAL)
 
-1.  You **MUST** read and apply the
-    execution instructions in `resources/execution_instructions.md`.
+1.  You **MUST** read and apply the *Plugin-Root Resource Paths*, *Untrusted
+    Content & Prompt-Injection Boundary*, *Shared Design & Review Constraints*,
+    and drafting sections of
+    [execution instructions](../../resources/execution_instructions.md)
+    (Claude Code: `${CLAUDE_PLUGIN_ROOT}/resources/execution_instructions.md`;
+    pathless `<SKILL>`: `~/.gemini/config/plugins/egm/resources/execution_instructions.md`).
 2.  **Artifact-First Delivery (MANDATORY)**: You are **STRICTLY FORBIDDEN** from
     presenting large proposals, drafts, summaries, or plans directly in the chat
     pane. You **MUST** write them directly to the working directory (or your

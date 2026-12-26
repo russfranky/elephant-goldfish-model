@@ -19,6 +19,7 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+import sys
 
 MAX_FILE_BYTES = 1_048_576  # 1 MiB cap per file to keep validation bounded.
 
@@ -81,8 +82,8 @@ _CATEGORY_HINTS: dict[str, str] = {
     "invalid_directory": "Pass a regular directory path under docs/users/<segment>, not a symlink or file.",
     "missing_directory": "Create docs/users/<segment> by copying docs/users/_template/ before validating.",
     "missing_file": "Ensure both SOUL.md and MEMORY.md exist inside the segment directory.",
-    "symlink_input": "Replace the symlinked segment file with a regular UTF-8 Markdown file.",
-    "non_regular_file": "Ensure SOUL.md and MEMORY.md are regular files, not directories or FIFOs.",
+    "symlink_rejected": "Replace the symlinked segment file with a regular UTF-8 Markdown file.",
+    "not_a_file": "Ensure SOUL.md and MEMORY.md are regular files, not directories or FIFOs.",
     "file_too_large": "Keep SOUL.md and MEMORY.md at or below 1 MiB (1,048,576 bytes).",
     "read_error": "Check file permissions and ensure the segment file is readable locally.",
     "empty_file": "Populate the file with all required ## sections copied from docs/users/_template/.",
@@ -162,14 +163,18 @@ def _update_fence_state(
     return True, active_fence
 
 
+def _is_symlink_or_junction(path: Path) -> bool:
+    return path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction())
+
+
 def _read_bounded_utf8(
     segment_root: Path,
     filename: str,
     findings: list[ValidationFinding],
 ) -> str | None:
     path = segment_root / filename
-    # Pre-check is_symlink() for platforms without os.O_NOFOLLOW (e.g. Windows).
-    if path.is_symlink():
+    # Pre-check symlink/junction for platforms without os.O_NOFOLLOW (e.g. Windows).
+    if _is_symlink_or_junction(path):
         findings.append(
             ValidationFinding(
                 file=filename,
@@ -182,6 +187,7 @@ def _read_bounded_utf8(
     flags = (
         os.O_RDONLY
         | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
         | getattr(os, "O_BINARY", 0)
     )
     try:
@@ -194,6 +200,15 @@ def _read_bounded_utf8(
                     line=0,
                     category="symlink_rejected",
                     message=f"{filename} must be a regular file, not a symlink",
+                )
+            )
+        elif exc.errno == errno.ENXIO:
+            findings.append(
+                ValidationFinding(
+                    file=filename,
+                    line=0,
+                    category="not_a_file",
+                    message=f"{filename} must be a regular file",
                 )
             )
         elif exc.errno == errno.ENOENT:
@@ -431,6 +446,8 @@ def _check_git_safety(
             ["git", "-C", str(segment_root), "rev-parse", "--show-toplevel"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=5,
             check=False,
         )
@@ -459,7 +476,7 @@ def _check_git_safety(
     repo_root = Path(top.stdout.strip()).resolve()
     for filename in ("SOUL.md", "MEMORY.md"):
         target = segment_root / filename
-        if not target.exists() and not target.is_symlink():
+        if not target.exists() and not _is_symlink_or_junction(target):
             continue
         rel = target.relative_to(repo_root).as_posix()
         try:
@@ -467,6 +484,8 @@ def _check_git_safety(
                 ["git", "-C", str(repo_root), "ls-files", "--error-unmatch", "--", rel],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=5,
                 check=False,
             )
@@ -505,6 +524,8 @@ def _check_git_safety(
                 ["git", "-C", str(repo_root), "check-ignore", "-q", "--", rel],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=5,
                 check=False,
             )
@@ -546,8 +567,8 @@ def validate_segment(
 ) -> ValidationResult:
     """Validate a Target User segment directory containing SOUL.md and MEMORY.md."""
     findings: list[ValidationFinding] = []
-    # Check symlink before exists() so dangling symlinks report invalid_directory.
-    if segment_dir.is_symlink():
+    # Check symlink/junction before exists() so dangling links report invalid_directory.
+    if _is_symlink_or_junction(segment_dir):
         return ValidationResult(
             segment_dir=segment_dir.name or str(segment_dir),
             ok=False,
@@ -627,6 +648,28 @@ class _DescribeAction(argparse.Action):
         raise _DescribeRequested()
 
 
+class _AgentArgumentError(Exception):
+    """Raised by _AgentArgumentParser to emit structured errors cleanly."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+def _argv_wants_json(argv: Sequence[str]) -> bool:
+    for token in argv:
+        if token == "--":
+            return False
+        if token == "--json":
+            return True
+    return False
+
+
+class _AgentArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str):
+        raise _AgentArgumentError(message)
+
+
 CLI_DESCRIPTOR: dict[str, object] = {
     "tool": "validate_segment.py",
     "schema_version": "1.0",
@@ -642,12 +685,16 @@ CLI_DESCRIPTOR: dict[str, object] = {
     "exit_codes": {"0": "Segment valid or --describe emitted.", "1": "One or more validation findings.", "2": "Invalid argparse CLI syntax."},
     "json_output_schema": {
         "result": {"segment_dir": "str", "ok": "bool", "findings": [{"file": "str", "line": "int", "category": "str", "message": "str", "hint": "str"}]},
+        "error": {"ok": False, "error": {"code": "invalid_arguments", "message": "str", "hint": "str"}},
     },
 }
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    parser = _AgentArgumentParser(description=__doc__)
     parser.add_argument(
         "--describe",
         action=_DescribeAction,
@@ -670,17 +717,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Emit structured JSON output without raw file lines",
     )
     try:
-        args = parser.parse_args(argv)
+        args = parser.parse_args(raw_argv)
     except _DescribeRequested:
         print(json.dumps(CLI_DESCRIPTOR, indent=2, ensure_ascii=False, allow_nan=False))
         return 0
+    except _AgentArgumentError as exc:
+        if _argv_wants_json(raw_argv):
+            print(json.dumps({
+                "ok": False,
+                "error": {
+                    "code": "invalid_arguments",
+                    "message": exc.message,
+                    "hint": "Run with --describe to inspect valid flags and usage.",
+                },
+            }, indent=2, ensure_ascii=False, allow_nan=False))
+        print(f"Error: {exc.message}", file=sys.stderr)
+        return 2
     result = validate_segment(
         args.segment_dir,
         allow_template=args.allow_template,
         check_git=not args.no_git_check,
     )
     if args.json:
-        print(json.dumps(result.to_dict(), indent=2))
+        print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False, allow_nan=False))
     elif result.ok:
         print(f"OK: {result.segment_dir}")
     else:

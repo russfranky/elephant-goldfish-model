@@ -20,12 +20,12 @@ All commands exit `0` on success and non-zero (`1` on validation, drift,
 threshold, packaging, or `eval_scenarios.py` argument errors; `2` on invalid
 `argparse` CLI arguments or unsafe/unreadable drift inputs) on error.
 
-The four agent-facing CLIs (`check_drift.py`, `eval_scenarios.py`,
-`validate_segment.py`, and `pack_plugin.py`) support `--describe` to emit a
-machine-readable JSON contract (flags, subcommands, exit codes, and JSON output
-schema) and return structured `--json` error envelopes
-(`{"ok": false, "error": {"code", "message", "hint"}}`) plus actionable `hint`
-fields on findings.
+All five agent-facing CLIs (`check_drift.py`, `eval_scenarios.py`,
+`validate_segment.py`, `pack_plugin.py`, and `prepare_release.py`) support
+`--describe` to emit a machine-readable JSON contract (flags, subcommands, exit
+codes, and JSON output schema) and return structured `--json` error envelopes
+(`{"ok": false, "error": {"code", "message", "hint"}}`) — including on
+`argparse` errors (exit `2`) — plus actionable `hint` fields on findings.
 
 ## Usage
 
@@ -34,22 +34,25 @@ fields on findings.
 Build a reproducible runtime bundle for either supported archive target:
 
 ```sh
-python3 scripts/pack_plugin.py --target claude --output /tmp/egm-claude --json
-python3 scripts/pack_plugin.py --target openai --output /tmp/egm-openai --json
+python3 scripts/pack_plugin.py --target claude --output "$(mktemp -d)" --json
+python3 scripts/pack_plugin.py --target openai --output "$(mktemp -d)" --json
 python3 scripts/pack_plugin.py --describe
 ```
 
-Excludes tests, developer docs, `scripts/`, `site/`, root `llms.txt`, and
-private `docs/users/*` segment folders (while bundling
+Excludes tests, developer docs, `scripts/`, `site/`, root `llms.txt`, root
+`CLAUDE.md`, and private `docs/users/*` segment folders (while bundling
 `docs/users/_template/*.md` and `docs/target_user.md`). With `--json`, emits
-`ok`, `target`, `folder`, `archive`, `files`, `bytes`, and `sha256`.
+`ok`, `target`, `folder`, `archive`, `files`, `bytes`, and `sha256` (catching
+both `ValueError` and `OSError`).
 
 ### `prepare_release.py`
 
-Prepare versioned release archives and `SHA256SUMS` from a checked-out commit:
+Prepare versioned release archives, `SHA256SUMS`, and draft `RELEASE_NOTES.md`
+(deriving the `gh attestation verify` repository slug from `plugin.json`):
 
 ```sh
-python3 scripts/prepare_release.py --tag v0.2.0 --commit <40-hex-sha> --output /tmp/egm-release
+python3 scripts/prepare_release.py --tag v0.2.0 --commit <40-hex-sha> --output "$(mktemp -d)/egm-release" --json
+python3 scripts/prepare_release.py --describe
 ```
 
 Performs best-effort staging cleanup via `shutil.rmtree(..., ignore_errors=True)`
@@ -98,14 +101,15 @@ python3 scripts/eval_scenarios.py grade \
 Each line in `responses.jsonl` must be a JSON object with `skill`,
 `scenario_id`, optional positive integer `trial` (default `1`), and either
 `response` (single-turn string) or `responses` (list matching turn count).
-`--describe` emits the JSON CLI contract. `--max-regex-ms` flags unanchored
-lookahead scans (without `\A`, or `^` when multiline `(?m)` is off),
-nested-quantifier patterns, and bounds runtime across deterministic
-non-matching probes. `--per-skill-fail-under` checks each skill present in
-`--responses`. Pass `--repo-root <path>` to target another checkout,
-`--skill <name>` to filter, or `--json` for structured output (`pass@k`,
-`pass^k`, assertion partial credit, per-skill rollups, and structured error
-envelopes on `ValueError`).
+`--describe` works at the root or after any subcommand and emits the JSON CLI
+contract. `--repo-root <path>` works either before or after the subcommand.
+`--max-regex-ms` flags unanchored lookahead scans (without `\A`, or `^` when
+multiline `(?m)` is off), nested-quantifier patterns, and bounds runtime across
+deterministic non-matching probes. `--per-skill-fail-under` checks each skill
+present in `--responses`. Pass `--skill <name>` to filter or `--json` for
+structured output (`grade --json` includes top-level `"ok"`, `pass@k`, `pass^k`,
+assertion partial credit, per-skill rollups, per-scenario records, and
+structured error envelopes on `ValueError` or `argparse` errors).
 
 ### `check_drift.py`
 
@@ -125,11 +129,12 @@ Flags:
 - `--skip-proposed`: Skip documents whose first 30 lines declare `Status:` as `Draft`, `Proposed`, `Proposal`, `Not planned`, `RFC`, `Deprecated`, or `Superseded`.
 - `--skip-section NAME`: Repeatable, case-insensitive heading name to skip (for example `Deferred`).
 - `--root-prefix DIR`: Additional top-level directory prefix to recognize in backticked paths.
-- `--json`: Emit structured JSON report (`ok`, `findings` with `hint`, `files_scanned`, `files_skipped`, `truncated`, `totals`) or error envelope on unsafe input.
+- `--json`: Emit structured JSON report (`ok`, `findings` with `hint`, `files_scanned`, `files_skipped`, `truncated`, `totals`) or error envelope on unsafe input or invalid CLI arguments.
 - `--output PATH`: Optional output file path (refuses symlinks and non-regular files).
 
-Checks `Broken Relative Link`, `Missing File`, `Out-of-Bounds Line Range`, and
-`Missing Symbol at Anchor` (skipping index files `README.md`, `SITEMAP.md`,
+Checks `Broken Relative Link` (including rejecting absolute local paths),
+`Missing File`, `Out-of-Bounds Line Range`, and `Missing Symbol at Anchor`
+(using an O(N) fence scanner and skipping index files `README.md`, `SITEMAP.md`,
 `INDEX.md`, fenced code blocks, inline backticked markdown link examples, and
 lines annotated with `<!-- egm-drift:ignore -->`). Exit `0` means `No drift
 detected.`; exit `1` means drift was detected; exit `2` means invalid CLI args
@@ -138,10 +143,11 @@ or unsafe/unreadable input.
 ## Shared Security Invariants
 
 - Bounded file reads (`validate_segment.py`: 1 MiB cap; `eval_scenarios.py` and `check_drift.py`: 10 MiB cap; `check_drift.py` also caps scans at 2,000 files, 1,000 findings, and 500 cached source files).
-- Leaf symlink rejection (`is_symlink()`, `O_NOFOLLOW`, `ELOOP`/`EMLINK`) plus `O_BINARY` (disabling Windows newline translation) and fd-leak cleanup if `os.fdopen` fails; `eval_scenarios.py` and `check_drift.py` additionally reject repo-relative parent symlinks via `_has_symlink_component`.
-- Non-blocking opens (`O_NONBLOCK`) in `eval_scenarios.py` and `check_drift.py` to avoid hanging on POSIX FIFOs.
+- Leaf symlink and junction rejection (`_is_symlink_or_junction`, `O_NOFOLLOW`, `ELOOP`/`EMLINK`) plus `O_BINARY` (disabling Windows newline translation) and fd-leak cleanup if `os.fdopen` fails; `eval_scenarios.py` and `check_drift.py` additionally reject parent symlinks/junctions on reads/writes and truncate outputs only after `S_ISREG`.
+- Non-blocking opens (`O_NONBLOCK`, mapping `ENXIO`) in `validate_segment.py`, `eval_scenarios.py`, and `check_drift.py` to avoid hanging on POSIX FIFOs.
 - Literal-LF JSONL splitting so Unicode line separators (`U+2028`, `U+2029`) inside JSON strings stay intact.
 - Exact `Decimal` threshold comparisons and strict rejection of duplicate YAML keys, cross-root duplicate `(skill, scenario_id)` keys, and non-standard JSON constants (`NaN`/`Infinity`).
+- UTF-8 `sys.stdout.reconfigure(encoding="utf-8", errors="replace")` across all five CLIs and explicit UTF-8 decoding in `validate_segment.py` `git` subprocess calls.
 
 ## Related Documentation
 

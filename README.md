@@ -31,10 +31,10 @@ Choose your coding agent. Install the complete plugin so its skills can read the
 The public [desktop directory listing](https://chatgpt.com/plugins/plugins_6aeb90f47ec88191a3c107e01d3eb357) ships upstream Google EGM (without `target_user` or this repository's hardening). To install this repository's build in ChatGPT or Codex desktop, build a local archive and upload `egm-openai.zip`:
 
 ```sh
-python3 scripts/pack_plugin.py --target openai --output /tmp/egm-chatgpt
+python3 scripts/pack_plugin.py --target openai --output "$(mktemp -d)"
 ```
 
-See [Test a local package](docs/codex.md#test-a-local-package) for upload instructions. For Codex CLI, use the commands below.
+Upload `<output>/egm-openai.zip` (printed as `ZIP:` by the command above). See [Test a local package](docs/codex.md#test-a-local-package) for upload instructions. For Codex CLI, use the commands below.
 
 ### Antigravity CLI
 
@@ -50,6 +50,8 @@ For the **Antigravity App** and **Antigravity for IDEs** (Visual Studio Code ext
 claude plugin marketplace add russfranky/elephant-goldfish-model
 claude plugin install egm@egm
 ```
+
+If `egm@egm` is installed but disabled in your configuration, run `claude plugin enable egm@egm`.
 
 ### Codex CLI
 
@@ -91,12 +93,12 @@ The agent compares each document in the folder with the current source code and 
 
 Open your project in your coding agent and choose a feature that needs design decisions. This example adds webhook delivery: what should happen when a delivery fails, or the same event arrives twice?
 
-The commands below are shown without a prefix. In Antigravity (agy CLI) and Claude Code, add the `/egm:` prefix, for example `/egm:egm-brainstorm`. On agy CLI 1.4.10 an unprefixed name is completed to the prefixed command ([#220](https://github.com/google/elephant-goldfish-model/issues/220)), but 1.4.8 does not ([#196](https://github.com/google/elephant-goldfish-model/issues/196)), so keep the prefix. In Codex, select the corresponding EGM skill from the skill picker. Brainstorming and review require a session that can create fresh subagents.
+The commands below use the `/egm:` prefix for Antigravity (agy CLI) and Claude Code. On agy CLI 1.4.10 an unprefixed name is completed to the prefixed command ([#220](https://github.com/google/elephant-goldfish-model/issues/220)), but 1.4.8 does not ([#196](https://github.com/google/elephant-goldfish-model/issues/196)), so keep the prefix. In Codex, select the corresponding EGM skill from the skill picker. Brainstorming and review require a session that can create fresh subagents.
 
 <img src="skills/egm-brainstorm/assets/icon.svg" width="20" height="20" align="top" alt=""> **Explore the idea**
 
 ```text
-/egm-brainstorm Add webhook delivery to this project.
+/egm:egm-brainstorm Add webhook delivery to this project.
 ```
 
 Discuss requirements and trade-offs with the agent. Fresh reviewers challenge the proposal, and the agent saves the agreed direction in `concepts_brief.md`. Read the brief and confirm that it matches what you agreed. Then choose to continue to the draft, keep refining the brief, or stop and keep it for later.
@@ -104,7 +106,7 @@ Discuss requirements and trade-offs with the agent. Fresh reviewers challenge th
 <img src="skills/egm-draft/assets/icon.svg" width="20" height="20" align="top" alt=""> **Draft the specification**
 
 ```text
-/egm-draft
+/egm:egm-draft
 ```
 
 The agent turns the brief into `design_draft.md`, pausing after each section for your feedback in chat. Approve each section or ask for changes before the agent writes the next one.
@@ -112,7 +114,7 @@ The agent turns the brief into `design_draft.md`, pausing after each section for
 <img src="skills/egm-review/assets/icon.svg" width="20" height="20" align="top" alt=""> **Review the draft**
 
 ```text
-/egm-review design_draft.md
+/egm:egm-review design_draft.md
 ```
 
 Use the draft path returned by the agent.
@@ -164,6 +166,8 @@ You can use each skill when you need it. You do not have to follow the full sequ
     <tr valign="top"><td width="160" valign="top"><img src="skills/egm-drift-report/assets/icon.svg" width="20" height="20" alt="" align="top">&nbsp;<a href="skills/egm-drift-report/SKILL.md">Drift&nbsp;report</a></td><td>Compare checked-in documents with the current source code.</td></tr>
   </tbody>
 </table>
+
+The OpenAI ZIP (`egm-openai.zip`) also bundles a ninth, conversation-only skill — [`egm-in-chat`](https://github.com/russfranky/elephant-goldfish-model/blob/main/openai/skills/egm-in-chat/SKILL.md) — for same-context review in ChatGPT on web or desktop without a shell.
 
 ## Learn more
 

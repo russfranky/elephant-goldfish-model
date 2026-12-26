@@ -65,17 +65,24 @@ def test_root_llms_txt_structure_links_and_bundle_exclusion(tmp_path: Path) -> N
     out_dir = tmp_path / target
     _, archive = pack_plugin.build(ROOT, target, out_dir)
     with zipfile.ZipFile(archive) as zf:
-      assert "llms.txt" not in zf.namelist(), f"Root llms.txt leaked into {target} bundle"
+      names = set(zf.namelist())
+      assert "llms.txt" not in names, f"Root llms.txt leaked into {target} bundle"
+      assert "CLAUDE.md" not in names, f"Root CLAUDE.md leaked into {target} bundle"
+
+  claude_md = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+  assert "@AGENTS.md" in claude_md
 
 
 def test_all_skills_have_positive_and_negative_routing_cues() -> None:
   skill_files = sorted((ROOT / "skills").glob("*/SKILL.md"))
   assert len(skill_files) == 8
-  for skill_file in skill_files:
+  extra_skills = [ROOT / "openai" / "skills" / "egm-in-chat" / "SKILL.md"]
+  for skill_file in skill_files + extra_skills:
     raw = skill_file.read_text(encoding="utf-8")
     parts = raw.split("---", 2)
     assert len(parts) >= 3
     meta = yaml.safe_load(parts[1])
+    assert meta.get("license") == "Apache-2.0", f"{skill_file.parent.name}: missing Apache-2.0 license"
     desc = meta["description"]
     assert isinstance(desc, str)
     assert "use when" in desc.lower(), f"{skill_file.parent.name}: missing 'Use when' cue"
@@ -89,10 +96,13 @@ def test_all_skills_have_positive_and_negative_routing_cues() -> None:
     "eval_scenarios",
     "validate_segment",
     "pack_plugin",
+    "prepare_release",
 ])
-def test_all_four_clis_support_describe(
+def test_all_five_clis_support_describe(
     script_name: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
+  if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
   mod = _load_script(script_name)
   rc = mod.main(["--describe"])
   assert rc == 0
@@ -100,6 +110,7 @@ def test_all_four_clis_support_describe(
   assert payload["tool"] == f"{script_name}.py"
   assert payload["schema_version"] == "1.0"
   assert isinstance(payload.get("exit_codes"), dict) and payload["exit_codes"]
+  assert "2" in payload["exit_codes"]
   assert payload.get("flags") or payload.get("subcommands")
 
 
@@ -174,3 +185,116 @@ def test_cli_json_error_envelopes_and_actionable_hints(
   assert dup_err["error"]["code"] == "packaging_error"
   assert dup_err["error"]["hint"].strip()
   assert "Error:" in captured.err
+
+
+def test_iteration10_cli_ax_contracts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+  if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+
+  # All 5 CLIs emit JSON error envelopes on argparse errors when --json is passed.
+  cases = [
+      ("check_drift", ["--json"]),
+      ("eval_scenarios", ["grade", "--json"]),
+      ("validate_segment", ["--json"]),
+      ("pack_plugin", ["--json"]),
+      ("prepare_release", ["--json"]),
+  ]
+  for name, argv in cases:
+    mod = _load_script(name)
+    rc = mod.main(argv)
+    captured = capsys.readouterr()
+    assert rc == 2, f"{name}: expected exit 2, got {rc}"
+    err = json.loads(captured.out)
+    assert err["ok"] is False
+    assert err["error"]["code"] == "invalid_arguments"
+    assert err["error"]["hint"].strip()
+    assert "Error:" in captured.err
+
+  # eval_scenarios.py: subcommand --describe, subcommand --repo-root, grade ok & schema parity.
+  eval_scenarios = _load_script("eval_scenarios")
+  for sub in ("audit", "export", "grade"):
+    assert eval_scenarios.main([sub, "--describe"]) == 0
+    desc = json.loads(capsys.readouterr().out)
+    assert desc["tool"] == "eval_scenarios.py"
+
+  assert eval_scenarios.main(["audit", "--repo-root", str(ROOT), "--json"]) == 0
+  audit_out = json.loads(capsys.readouterr().out)
+  assert audit_out["ok"] is True
+
+  # Minimal valid scenario + responses for grade --json schema & ok parity.
+  demo_repo = tmp_path / "demo_repo"
+  sc_dir = demo_repo / "skills" / "demo-skill"
+  sc_dir.mkdir(parents=True)
+  (sc_dir / "test_scenarios.yaml").write_text(
+      "skill: demo-skill\n"
+      "scenarios:\n"
+      "  - scenario_id: s1\n"
+      "    eval_type: smoke\n"
+      "    turns:\n"
+      "      - user_input: hello\n"
+      "        assertions:\n"
+      "          - type: contains\n"
+      "            pattern: ok\n"
+      "            message: must contain ok\n",
+      encoding="utf-8",
+  )
+  pass_resp = tmp_path / "pass.jsonl"
+  pass_resp.write_text(
+      json.dumps({"skill": "demo-skill", "scenario_id": "s1", "response": "ok"}) + "\n",
+      encoding="utf-8",
+  )
+  assert eval_scenarios.main([
+      "grade", "--repo-root", str(demo_repo), "--responses", str(pass_resp), "--json",
+  ]) == 0
+  grade_pass = json.loads(capsys.readouterr().out)
+  assert grade_pass["ok"] is True
+  expected_keys = set(eval_scenarios.CLI_DESCRIPTOR["json_output_schema"]["grade"].keys())
+  assert set(grade_pass.keys()) == expected_keys
+
+  fail_resp = tmp_path / "fail.jsonl"
+  fail_resp.write_text(
+      json.dumps({"skill": "demo-skill", "scenario_id": "s1", "response": "nope"}) + "\n",
+      encoding="utf-8",
+  )
+  assert eval_scenarios.main([
+      "grade", "--repo-root", str(demo_repo), "--responses", str(fail_resp), "--json",
+  ]) == 1
+  grade_fail = json.loads(capsys.readouterr().out)
+  assert grade_fail["ok"] is False
+
+  # _write_utf8_no_symlink rejects symlink parent directory.
+  real_dir = tmp_path / "real_dir"
+  real_dir.mkdir()
+  target_file = real_dir / "target.jsonl"
+  target_file.write_text("KEEP", encoding="utf-8")
+  sym_parent = tmp_path / "sym_parent"
+  sym_parent.symlink_to(real_dir)
+  with pytest.raises(ValueError, match="symlink parent"):
+    eval_scenarios._write_utf8_no_symlink(sym_parent / "target.jsonl", "OVERWRITE")
+  assert target_file.read_text(encoding="utf-8") == "KEEP"
+
+  # pack_plugin.py catches OSError with JSON envelope instead of uncaught traceback.
+  pack_plugin = _load_script("pack_plugin")
+  not_dir = tmp_path / "file_not_dir"
+  not_dir.write_text("x", encoding="utf-8")
+  assert pack_plugin.main([
+      "--target", "claude", "--output", str(not_dir / "sub"), "--json",
+  ]) == 1
+  captured = capsys.readouterr()
+  os_err = json.loads(captured.out)
+  assert os_err["ok"] is False
+  assert os_err["error"]["code"] == "packaging_error"
+  assert "Error:" in captured.err
+
+  # prepare_release.py emits JSON error envelope on invalid tag.
+  prepare_release = _load_script("prepare_release")
+  assert prepare_release.main([
+      "--tag", "bad", "--commit", "a" * 40, "--output", str(tmp_path / "rel"), "--json",
+  ]) == 1
+  captured = capsys.readouterr()
+  rel_err = json.loads(captured.out)
+  assert rel_err["ok"] is False
+  assert rel_err["error"]["code"] == "release_error"
+  assert rel_err["error"]["hint"].strip()

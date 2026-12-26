@@ -24,7 +24,7 @@ type, and read back the title, type, and body after creation.
 
 ## Verification Commands
 
-Run offline (Python 3.10+, Node 22+; prefix Python commands with `PYTHONPATH=/usr/lib/python3/dist-packages` if `PyYAML` is installed as a system package):
+Run offline (Python 3.10+, Node 22.23.4+; prefix Python commands with `PYTHONPATH=/usr/lib/python3/dist-packages` if `PyYAML` is installed as a system package):
 
 ```sh
 pytest tests/unit
@@ -32,25 +32,25 @@ ruff check .
 python3 scripts/eval_scenarios.py audit --min-negative-per-skill 2 --max-regex-ms 50
 python3 scripts/validate_segment.py --allow-template docs/users/_template
 python3 scripts/check_drift.py docs/designs/ --skip-proposed --skip-section Deferred
-python3 scripts/pack_plugin.py --target claude --output /tmp/egm-claude --json
-python3 scripts/pack_plugin.py --target openai --output /tmp/egm-openai --json
+python3 scripts/pack_plugin.py --target claude --output "$(mktemp -d)" --json
+python3 scripts/pack_plugin.py --target openai --output "$(mktemp -d)" --json
 ```
 
 For `site/` changes (run from `site/`):
 
 ```sh
-npm test && npm run check && npm run build && npm run check:docs
+npm ci && npm test && npm run check && npm run build && npm run check:docs
 ```
 
 ## Non-Negotiable Invariants
 
-* **Skill body limit**: Keep every `skills/*/SKILL.md` body `<= 24,000` UTF-8 bytes (`skills/egm-lite/SKILL.md` is at `23,991` bytes; do not expand it).
-* **Opt-in `target_user`**: Keep `target_user` advisory-only and excluded from default Stages 5–9, `REVIEWERS`, and host agent folders.
+* **Skill body limit**: Keep every `skills/*/SKILL.md` body `<= 24,000` UTF-8 bytes (`skills/egm-lite/SKILL.md` is at `23,990` bytes; do not expand it).
+* **Opt-in `target_user`**: Keep `target_user` advisory-only and excluded from default Stages 5–9, `REVIEWERS` (`tests/unit/test_harnesses.py`), and host agent folders.
 * **Bundle link boundary**: Never link bundled files (`skills/`, `agents/`, `resources/`, `docs/*.md`, `README.md`) to unbundled paths (`scripts/`, `SECURITY.md`, `TESTING.md`) with relative Markdown links — use backticks or full GitHub URLs (`tests/unit/test_packaging.py`).
 * **Single-line tables**: Keep every Markdown table row on one line (`tests/unit/test_markdown_tables.py`).
 * **Private segments**: Never commit `docs/users/*` segments; only `docs/users/_template/` belongs in git.
-* **Manifest sync**: Keep `plugin.json` and compatibility manifests aligned (`tests/unit/test_harnesses.py`), and omit `$schema` from `plugin.json` (breaks `omp`).
-* **Agent-native CLIs**: Keep `scripts/{check_drift,eval_scenarios,validate_segment,pack_plugin}.py` supporting `--describe` and structured `--json` output/error envelopes.
+* **Manifest sync**: Keep `plugin.json` and compatibility manifests aligned (`tests/unit/test_harnesses.py`, `tests/unit/test_cursor.py`), and omit `$schema` from `plugin.json` (breaks `omp`).
+* **Agent-native CLIs**: Keep `scripts/{check_drift,eval_scenarios,validate_segment,pack_plugin,prepare_release}.py` supporting `--describe` and structured `--json` output/error envelopes.
 * **Zero secrets & clean diffs**: Never print tokens or credentials, and preserve `LICENSE` and existing `Copyright 2026 Google LLC` headers.
 
 ## Contribution Boundaries

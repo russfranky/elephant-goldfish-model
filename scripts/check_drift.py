@@ -550,31 +550,30 @@ def scan_drift(
     scanned_count += 1
 
     doc_lines = text.splitlines()
-    unclosed_fences: set[int] = set()
+    num_lines = len(doc_lines)
+    # Longest valid closing fence of each marker type strictly after line idx.
+    max_close_bt = [0] * (num_lines + 1)
+    max_close_tilde = [0] * (num_lines + 1)
+    for rev_i in range(num_lines - 1, -1, -1):
+      bt_max = max_close_bt[rev_i + 1]
+      tilde_max = max_close_tilde[rev_i + 1]
+      close_m = _FENCE_CLOSE_RE.match(doc_lines[rev_i])
+      if close_m:
+        marker = close_m.group(1)
+        if marker[0] == "`":
+          bt_max = max(bt_max, len(marker))
+        else:
+          tilde_max = max(tilde_max, len(marker))
+      max_close_bt[rev_i] = bt_max
+      max_close_tilde[rev_i] = tilde_max
+
     fence_char: str | None = None
     fence_len = 0
-    fence_open_idx: int | None = None
-    fence_saved_skip_level: int | None = None
-    fence_saved_ignore_next = False
     skip_heading_level: int | None = None
     ignore_next_line = False
-    idx = 0
 
-    while True:
-      if idx >= len(doc_lines):
-        if fence_open_idx is not None:
-          unclosed_fences.add(fence_open_idx)
-          idx = fence_open_idx + 1
-          fence_char = None
-          fence_len = 0
-          fence_open_idx = None
-          skip_heading_level = fence_saved_skip_level
-          ignore_next_line = fence_saved_ignore_next
-          continue
-        break
-
+    for idx, line in enumerate(doc_lines):
       lineno = idx + 1
-      line = doc_lines[idx]
 
       if fence_char is not None:
         close_match = _FENCE_CLOSE_RE.match(line)
@@ -585,24 +584,21 @@ def scan_drift(
         ):
           fence_char = None
           fence_len = 0
-          fence_open_idx = None
-        idx += 1
         continue
 
-      if idx not in unclosed_fences:
-        open_match = _FENCE_OPEN_RE.match(line)
-        if open_match:
-          marker, info = open_match.group(1), open_match.group(2)
-          if marker[0] != "`" or "`" not in info:
+      open_match = _FENCE_OPEN_RE.match(line)
+      if open_match:
+        marker, info = open_match.group(1), open_match.group(2)
+        if marker[0] != "`" or "`" not in info:
+          max_available = (
+              max_close_bt[idx + 1]
+              if marker[0] == "`"
+              else max_close_tilde[idx + 1]
+          )
+          if max_available >= len(marker):
             fence_char = marker[0]
             fence_len = len(marker)
-            fence_open_idx = idx
-            fence_saved_skip_level = skip_heading_level
-            fence_saved_ignore_next = ignore_next_line
-            idx += 1
             continue
-
-      idx += 1
 
       heading_match = _HEADING_RE.match(line)
       if heading_match:
@@ -679,7 +675,18 @@ def scan_drift(
           )
           continue
 
-        candidate = doc_path.parent / PurePosixPath(decoded_path)
+        posix_decoded = PurePosixPath(decoded_path)
+        if posix_decoded.is_absolute():
+          add_finding(
+              doc_rel,
+              lineno,
+              "Broken Relative Link",
+              target_raw,
+              "Relative link target must not be an absolute path.",
+          )
+          continue
+
+        candidate = doc_path.parent / posix_decoded
         status, norm_target = _check_target_exists(root, candidate)
         if status != "ok" or norm_target is None:
           add_finding(
@@ -827,6 +834,28 @@ class _DescribeAction(argparse.Action):
     raise _DescribeRequested()
 
 
+class _AgentArgumentError(Exception):
+  """Raised by _AgentArgumentParser to emit structured errors cleanly."""
+
+  def __init__(self, message: str) -> None:
+    super().__init__(message)
+    self.message = message
+
+
+def _argv_wants_json(argv: Sequence[str]) -> bool:
+  for token in argv:
+    if token == "--":
+      return False
+    if token == "--json":
+      return True
+  return False
+
+
+class _AgentArgumentParser(argparse.ArgumentParser):
+  def error(self, message: str):
+    raise _AgentArgumentError(message)
+
+
 CLI_DESCRIPTOR: dict[str, object] = {
     "tool": "check_drift.py",
     "schema_version": "1.0",
@@ -845,7 +874,7 @@ CLI_DESCRIPTOR: dict[str, object] = {
     "exit_codes": {"0": "No drift detected or --describe emitted.", "1": "Drift findings detected (or output truncated).", "2": "Invalid CLI arguments or unsafe/unreadable input."},
     "json_output_schema": {
         "report": {"ok": "bool", "files_scanned": "int", "files_skipped": "list[str]", "truncated": "bool", "findings": [{"doc": "str", "line": "int", "severity": "str", "category": "str", "target": "str", "detail": "str", "hint": "str"}], "totals": {"findings": "int", "by_category": "dict[str,int]"}},
-        "error": {"ok": False, "error": {"code": "unsafe_input", "message": "str", "hint": "str"}},
+        "error": {"ok": False, "error": {"code": "unsafe_input | invalid_arguments", "message": "str", "hint": "str"}},
     },
 }
 
@@ -869,8 +898,8 @@ def _hint_for_unsafe_input(message: str) -> str:
   return "Run `python3 scripts/check_drift.py --describe` to inspect valid flags and limits."
 
 
-def build_parser() -> argparse.ArgumentParser:
-  parser = argparse.ArgumentParser(description=__doc__)
+def build_parser() -> _AgentArgumentParser:
+  parser = _AgentArgumentParser(description=__doc__)
   parser.add_argument(
       "--describe",
       action=_DescribeAction,
@@ -923,12 +952,25 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
   if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+  raw_argv = list(sys.argv[1:] if argv is None else argv)
   parser = build_parser()
   try:
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
   except _DescribeRequested:
     print(json.dumps(CLI_DESCRIPTOR, indent=2, ensure_ascii=False, allow_nan=False))
     return 0
+  except _AgentArgumentError as exc:
+    if _argv_wants_json(raw_argv):
+      print(json.dumps({
+          "ok": False,
+          "error": {
+              "code": "invalid_arguments",
+              "message": exc.message,
+              "hint": "Run with --describe to inspect valid flags and usage.",
+          },
+      }, indent=2, ensure_ascii=False, allow_nan=False))
+    print(f"Error: {exc.message}", file=sys.stderr)
+    return 2
   try:
     report = scan_drift(
         args.repo_root,

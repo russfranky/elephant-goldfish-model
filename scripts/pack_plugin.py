@@ -4,9 +4,12 @@
 """Build runtime folders and reproducible ZIPs without development files."""
 
 import argparse
+from collections.abc import Sequence
+import hashlib
 import json
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 import zipfile
 
@@ -70,12 +73,16 @@ def require_object(value: object, name: str) -> dict:
   return value
 
 
+def _is_symlink_or_junction(path: Path) -> bool:
+  return path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction())
+
+
 def build(root: Path, target: str, output: Path) -> tuple[Path, Path]:
   """Write a new runtime folder and ZIP; refuse unsafe inputs or overwrites."""
   root = root.resolve()
   folder = output.resolve() / f"egm-{target}"
   archive = folder.with_suffix(".zip")
-  if any(path.exists() or path.is_symlink() for path in (folder, archive)):
+  if any(path.exists() or _is_symlink_or_junction(path) for path in (folder, archive)):
     raise ValueError("Output folder or ZIP already exists")
   if folder == root or root.is_relative_to(folder):
     raise ValueError("Output must not contain the source tree")
@@ -84,7 +91,7 @@ def build(root: Path, target: str, output: Path) -> tuple[Path, Path]:
   for pattern in SHARED + HOST[target] + extra:
     for path in root.glob(pattern):
       relative = path.relative_to(root)
-      if any((root / Path(*relative.parts[:i])).is_symlink()
+      if any(_is_symlink_or_junction(root / Path(*relative.parts[:i]))
              for i in range(1, len(relative.parts) + 1)):
         raise ValueError(f"Symlink in runtime path: {relative}")
       if not path.resolve().is_relative_to(root):
@@ -186,6 +193,28 @@ class _DescribeAction(argparse.Action):
     raise _DescribeRequested()
 
 
+class _AgentArgumentError(Exception):
+  """Raised by _AgentArgumentParser to emit structured errors cleanly."""
+
+  def __init__(self, message: str) -> None:
+    super().__init__(message)
+    self.message = message
+
+
+def _argv_wants_json(argv: Sequence[str]) -> bool:
+  for token in argv:
+    if token == "--":
+      return False
+    if token == "--json":
+      return True
+  return False
+
+
+class _AgentArgumentParser(argparse.ArgumentParser):
+  def error(self, message: str):
+    raise _AgentArgumentError(message)
+
+
 CLI_DESCRIPTOR: dict[str, object] = {
     "tool": "pack_plugin.py",
     "schema_version": "1.0",
@@ -197,10 +226,10 @@ CLI_DESCRIPTOR: dict[str, object] = {
         {"name": "--json", "required": False, "type": "flag", "description": "Emit JSON metadata or error envelope."},
         {"name": "--describe", "required": False, "type": "flag", "description": "Print this JSON contract and exit 0."},
     ],
-    "exit_codes": {"0": "Bundle built cleanly or --describe emitted.", "1": "Packaging or validation error."},
+    "exit_codes": {"0": "Bundle built cleanly or --describe emitted.", "1": "Packaging, validation, or I/O error.", "2": "Invalid argparse CLI syntax."},
     "json_output_schema": {
         "success": {"ok": True, "target": "str", "folder": "str", "archive": "str", "files": "int", "bytes": "int", "sha256": "str"},
-        "error": {"ok": False, "error": {"code": "packaging_error", "message": "str", "hint": "str"}},
+        "error": {"ok": False, "error": {"code": "packaging_error | invalid_arguments", "message": "str", "hint": "str"}},
     },
 }
 
@@ -210,18 +239,20 @@ def _hint_for_error(message: str) -> str:
   if "already exists" in low:
     return "Pass a fresh --output directory that does not already contain egm-<target> or egm-<target>.zip."
   if "source tree" in low:
-    return "Choose an --output directory outside the repository root (for example /tmp/egm-claude)."
+    return "Choose an --output directory outside the repository root (for example under $(mktemp -d))."
   if "symlink" in low:
     return "Remove symlinks from bundled runtime paths and rerun."
   if "missing required file" in low:
     return "Restore the missing bundled file and re-verify required runtime layout."
   if "hooks" in low or "mcp" in low:
     return "Remove hooks, mcpServers, mcp, or apps keys from plugin manifests before packaging."
+  if "not a directory" in low or "permission denied" in low or "file exists" in low:
+    return "Pass a writable directory path (not a file) to --output."
   return "Run with --describe for usage and verify manifest paths and --output directory."
 
 
-def build_parser() -> argparse.ArgumentParser:
-  parser = argparse.ArgumentParser(description=__doc__)
+def build_parser() -> _AgentArgumentParser:
+  parser = _AgentArgumentParser(description=__doc__)
   parser.add_argument(
       "--describe",
       action=_DescribeAction,
@@ -233,29 +264,42 @@ def build_parser() -> argparse.ArgumentParser:
   return parser
 
 
-def main(argv: list[str] | tuple[str, ...] | None = None) -> int:
-  import hashlib
-
+def main(argv: Sequence[str] | None = None) -> int:
+  if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+  raw_argv = list(sys.argv[1:] if argv is None else argv)
   parser = build_parser()
   try:
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
   except _DescribeRequested:
     print(json.dumps(CLI_DESCRIPTOR, indent=2, ensure_ascii=False, allow_nan=False))
     return 0
+  except _AgentArgumentError as exc:
+    if _argv_wants_json(raw_argv):
+      print(json.dumps({
+          "ok": False,
+          "error": {
+              "code": "invalid_arguments",
+              "message": exc.message,
+              "hint": "Run with --describe to inspect valid flags and usage.",
+          },
+      }, indent=2, ensure_ascii=False, allow_nan=False))
+    print(f"Error: {exc.message}", file=sys.stderr)
+    return 2
   source_root = Path(__file__).resolve().parents[1]
   try:
     runtime, bundle = build(source_root, args.target, args.output)
-  except ValueError as exc:
+    raw = bundle.read_bytes() if args.json else b""
+  except (ValueError, OSError) as exc:
     hint = _hint_for_error(str(exc))
     if args.json:
       print(json.dumps({
           "ok": False,
           "error": {"code": "packaging_error", "message": str(exc), "hint": hint},
       }, indent=2, ensure_ascii=False, allow_nan=False))
-    print(f"Error: {exc}", file=__import__("sys").stderr)
+    print(f"Error: {exc}", file=sys.stderr)
     return 1
   if args.json:
-    raw = bundle.read_bytes()
     with zipfile.ZipFile(bundle) as zf:
       file_count = len(zf.namelist())
     print(json.dumps({

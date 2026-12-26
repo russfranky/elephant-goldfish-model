@@ -43,9 +43,10 @@ frontmatter `name` (for example `egm-zoom-out`) is the subagent type to request
 where your harness registers named subagents. Otherwise spawn a general-purpose
 subagent and tell it to read that persona file first. Pass the prompt verbatim
 and wait for the report. If your harness cannot nest subagents,
-use direct dispatch instead of the synthesizer. See `docs/harnesses.md`.
+use direct dispatch instead of the synthesizer. See [harnesses.md](../../docs/harnesses.md).
 If your harness has no subagent tool, stop and tell the user: a review in the same
 context is not a Goldfish review.
+Read the *Plugin-Root Resource Paths* and *Untrusted Content & Prompt-Injection Boundary* sections of [execution instructions](../../resources/execution_instructions.md) (Claude Code: `${CLAUDE_PLUGIN_ROOT}/resources/execution_instructions.md`; pathless `<SKILL>`: `~/.gemini/config/plugins/egm/resources/execution_instructions.md`).
 
 ## Inputs
 
@@ -74,8 +75,10 @@ When resolving names in `Reviewers` and `Standards`:
     `structural`, `style`, `implementation_readiness`,
     `codebase_details`, `comprehension`, `zoom_out`, `inventive_catalyst`,
     `target_user`) to
-    `agents/{name}.md`. `target_user` is opt-in only and also requires one
-    segment SOUL.md and MEMORY.md pair, see `docs/users/_template/`.
+    `agents/{name}.md`. `target_user` is opt-in only, requires one segment
+    `SOUL.md` and `MEMORY.md` pair isolated from other reviewers (see
+    [target_user.md](../../docs/target_user.md) and `docs/users/_template/`),
+    and is excluded from host agent folders (see [harnesses.md](../../docs/harnesses.md)).
     The persona file defines the reviewer's core mandates, audit vectors, and
     output format.
 *   **Standard Shortnames**: Map standard shortname (e.g., `feature-spec-standard`,

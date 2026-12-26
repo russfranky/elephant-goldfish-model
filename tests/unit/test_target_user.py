@@ -225,3 +225,49 @@ def test_validator_enforces_gitignore_and_untracked_in_git_repo(tmp_path: Path) 
     tracked_bad = validate_segment_mod.validate_segment(segment, check_git=True)
     assert not tracked_bad.ok
     assert any(f.category == "git_tracked" for f in tracked_bad.findings)
+
+
+def test_validator_rejects_fifo_non_blocking_and_emits_specific_hints(
+    tmp_path: Path,
+) -> None:
+    import json
+    import os
+
+    assert "symlink_rejected" in validate_segment_mod._CATEGORY_HINTS
+    assert "not_a_file" in validate_segment_mod._CATEGORY_HINTS
+    generic_hint = validate_segment_mod._hint_for_category("__unknown_category__")
+
+    # Symlink leaf emits symlink_rejected with its specific hint (not generic).
+    sym_seg = tmp_path / "sym_seg"
+    sym_seg.mkdir()
+    outside = tmp_path / "outside.md"
+    outside.write_text(VALID_SOUL, encoding="utf-8")
+    (sym_seg / "SOUL.md").symlink_to(outside)
+    (sym_seg / "MEMORY.md").write_text(VALID_MEMORY, encoding="utf-8")
+    sym_res = validate_segment_mod.validate_segment(sym_seg, check_git=False)
+    sym_finding = next(f for f in sym_res.findings if f.category == "symlink_rejected")
+    sym_dict = sym_res.to_dict()["findings"]
+    assert any(
+        item["category"] == "symlink_rejected" and item["hint"] != generic_hint
+        for item in sym_dict
+    ), sym_finding
+
+    # POSIX FIFO must fail fast with not_a_file instead of hanging.
+    if hasattr(os, "mkfifo"):
+        fifo_seg = tmp_path / "fifo_seg"
+        fifo_seg.mkdir()
+        os.mkfifo(fifo_seg / "SOUL.md")
+        (fifo_seg / "MEMORY.md").write_text(VALID_MEMORY, encoding="utf-8")
+        proc = subprocess.run(
+            [sys.executable, str(VALIDATOR_PATH), "--no-git-check", "--json", str(fifo_seg)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=3,
+            check=False,
+        )
+        assert proc.returncode == 1
+        payload = json.loads(proc.stdout)
+        fifo_finding = next(f for f in payload["findings"] if f["file"] == "SOUL.md")
+        assert fifo_finding["category"] == "not_a_file"
+        assert fifo_finding["hint"] != generic_hint

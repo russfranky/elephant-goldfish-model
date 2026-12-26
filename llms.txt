@@ -7,6 +7,7 @@ This is the `russfranky/elephant-goldfish-model` edition extending upstream `goo
 ## Agent Orientation & Policies
 
 - [AGENTS.md](AGENTS.md): Repository map, offline verification commands, non-negotiable invariants, and contribution boundaries.
+- [CLAUDE.md](CLAUDE.md): Imports `@AGENTS.md` so Claude Code loads the single canonical agent guide.
 - [README.md](README.md): Overview, host installation commands, quickstarts, and skill index.
 - [SECURITY.md](SECURITY.md): Runtime trust model, security/privacy boundaries, and vulnerability reporting.
 - [TESTING.md](TESTING.md): Offline verification matrix and developer testing playbook.
@@ -19,6 +20,11 @@ This is the `russfranky/elephant-goldfish-model` edition extending upstream `goo
 - [docs/harnesses.md](docs/harnesses.md): Supported hosts, delegation behavior, and verification limits.
 - [docs/claude.md](docs/claude.md): Claude Code setup and native subagent isolation.
 - [docs/codex.md](docs/codex.md): Codex CLI and ChatGPT/Codex desktop local packaging setup.
+- [docs/opencode.md](docs/opencode.md): Experimental OpenCode V1 installer and isolation limits.
+- [docs/cursor.md](docs/cursor.md): Experimental Cursor manifest and integration notes.
+- [docs/copilot.md](docs/copilot.md): Experimental GitHub Copilot CLI manifest and integration notes.
+- [docs/muse.md](docs/muse.md): Muse setup guide and known 1.4.15+ HTTP 400 limitation.
+- [docs/releases.md](docs/releases.md): Versioned release preparation and download verification.
 - [docs/target_user.md](docs/target_user.md): Opt-in advisory Target User Goldfish setup and validation.
 - [docs/faq.md](docs/faq.md): Common questions about reviews, costs, and workflows.
 
@@ -50,3 +56,4 @@ This is the `russfranky/elephant-goldfish-model` edition extending upstream `goo
 - [scripts/eval_scenarios.py](scripts/eval_scenarios.py): Offline scenario `audit`, `export`, and `grade` runner with ReDoS checks (`--describe`, `--json`).
 - [scripts/validate_segment.py](scripts/validate_segment.py): Privacy-safe `SOUL.md`/`MEMORY.md` validator (`--describe`, `--json`).
 - [scripts/pack_plugin.py](scripts/pack_plugin.py): Reproducible Claude and OpenAI plugin ZIP builder (`--describe`, `--json`).
+- [scripts/prepare_release.py](scripts/prepare_release.py): Versioned release archive, `SHA256SUMS`, and draft release notes builder (`--describe`, `--json`).

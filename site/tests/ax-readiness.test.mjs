@@ -37,22 +37,28 @@ test('Base.astro and docs Head.astro advertise Markdown and llms.txt discovery t
   }
 });
 
-test('index.astro emits connected Schema.org @graph with matching entity IDs', () => {
+test('index.astro emits connected Schema.org @graph with plugin.json version and multi-type entity', () => {
   const home = read('src/pages/index.astro');
-  const match = home.match(/<script type="application\/ld\+json" is:inline>([\s\S]*?)<\/script>/);
-  assert.ok(match, 'index.astro missing JSON-LD script');
-  const graph = JSON.parse(match[1])['@graph'];
-  assert.ok(Array.isArray(graph) && graph.length === 3);
-  const byId = new Map(graph.map((n) => [n['@id'], n]));
-  const website = byId.get('https://egm.dev/#website');
-  const webpage = byId.get('https://egm.dev/#webpage');
-  const software = byId.get('https://egm.dev/#software');
-  assert.equal(website['@type'], 'WebSite');
-  assert.equal(webpage['@type'], 'WebPage');
-  assert.equal(software['@type'], 'SoftwareApplication');
-  assert.equal(webpage.isPartOf['@id'], website['@id']);
-  assert.equal(webpage.about['@id'], software['@id']);
-  assert.equal(webpage.mainEntity['@id'], software['@id']);
-  assert.equal(software.isAccessibleForFree, true);
-  assert.equal(software.license, 'https://www.apache.org/licenses/LICENSE-2.0');
+  assert.ok(home.includes("import pluginMeta from '../../../plugin.json'"), 'index.astro must import plugin.json');
+  assert.ok(home.includes("softwareVersion: pluginMeta.version"), 'index.astro must derive softwareVersion from plugin.json');
+  assert.ok(home.includes("'@type': ['SoftwareApplication', 'SoftwareSourceCode']"), 'index.astro must use multi-type entity');
+  assert.ok(home.includes("set:html={JSON.stringify(structuredData)}"), 'index.astro must serialize structuredData');
+  for (const token of [
+    "'@id': 'https://egm.dev/#website'",
+    "'@id': 'https://egm.dev/#webpage'",
+    "'@id': 'https://egm.dev/#software'",
+    "isPartOf: { '@id': 'https://egm.dev/#website' }",
+    "about: { '@id': 'https://egm.dev/#software' }",
+    "mainEntity: { '@id': 'https://egm.dev/#software' }",
+    'isAccessibleForFree: true',
+    "license: 'https://www.apache.org/licenses/LICENSE-2.0'",
+  ]) {
+    assert.ok(home.includes(token), `index.astro missing ${token}`);
+  }
+});
+
+test('[...slug].md.ts prefixes every line of multi-line description blockquotes', () => {
+  const route = read('src/pages/[...slug].md.ts');
+  assert.ok(route.includes(".split(/\\r?\\n/)"), 'must split multi-line descriptions');
+  assert.ok(route.includes("line.trim() ? `> ${line}` : '>'"), 'must prefix non-empty and blank lines');
 });

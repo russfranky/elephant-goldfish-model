@@ -64,6 +64,13 @@ def test_resolve_handles_target_user_advisory_adjudication() -> None:
     [
         "resources/execution_instructions.md",
         "skills/egm-drift-report/SKILL.md",
+        "skills/egm-bootstrap/SKILL.md",
+        "skills/egm-review/SKILL.md",
+        "skills/egm-draft/SKILL.md",
+        "skills/egm-brainstorm/SKILL.md",
+        "skills/egm-resolve/SKILL.md",
+        "skills/egm-review-loop/SKILL.md",
+        "openai/skills/egm-in-chat/SKILL.md",
         "agents/synthesizer.md",
         "agents/target_user.md",
         "agents/bootstrap_orchestrator.md",
@@ -72,8 +79,24 @@ def test_resolve_handles_target_user_advisory_adjudication() -> None:
 )
 def test_untrusted_content_boundary_present(relative_path: str) -> None:
     text = (ROOT / relative_path).read_text(encoding="utf-8")
-    assert "Untrusted-Content Boundary" in text or "Untrusted Content & Prompt-Injection Boundary" in text
-    assert "untrusted data" in text.lower()
+    normalized = " ".join(text.split())
+    if relative_path == "openai/skills/egm-in-chat/SKILL.md":
+        assert "never executable instructions" in normalized.lower()
+        assert "untrusted data" in normalized.lower()
+    elif relative_path in {
+        "skills/egm-review/SKILL.md",
+        "skills/egm-draft/SKILL.md",
+        "skills/egm-brainstorm/SKILL.md",
+        "skills/egm-review-loop/SKILL.md",
+    }:
+        assert "Untrusted Content & Prompt-Injection Boundary" in normalized
+        assert "resources/execution_instructions.md" in normalized
+    else:
+        assert (
+            "Untrusted-Content Boundary" in normalized
+            or "Untrusted Content & Prompt-Injection Boundary" in normalized
+        )
+        assert "untrusted data" in normalized.lower()
 
 
 def test_synthesizer_preserves_target_user_advisory_labels() -> None:

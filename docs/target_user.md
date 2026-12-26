@@ -82,8 +82,8 @@ Worked example input:
 ```text
 TargetFile: src/onboarding/SignupFlow.tsx
 SemanticTarget: full file
-Reviewers: target_user, comprehension
-Standards: none for either reviewer (no document standard exists for target_user; the persona file agents/target_user.md is the standard)
+Reviewers: target_user
+Standards: none (no document standard exists for target_user; the persona file agents/target_user.md is the standard)
 GoldfishContext:
   - src/onboarding/SignupFlow.tsx
   - docs/users/indie-dev/SOUL.md
@@ -94,8 +94,14 @@ Notes:
 
 - Reviewer shortnames map to `agents/{name}.md`.
 - There is no document standard for `target_user`. The persona file is the standard.
-- GoldfishContext for a target_user run should name the user surface file(s) plus the segment SOUL.md and MEMORY.md paths.
+- Run `target_user` in its own dispatch with `SOUL.md` and `MEMORY.md` so private segment files are not passed to other reviewers (such as `comprehension` or `design_critic`).
+- `GoldfishContext` for a `target_user` run should name only the user surface file(s) plus the segment `SOUL.md` and `MEMORY.md` paths.
 - Target User reviews only the user-facing surface a real user would see.
+
+### Host behavior
+
+- **Excluded from host agent folders**: `target_user` is intentionally omitted from `.claude-plugin/agents/` and `REVIEWERS` (`tests/unit/test_harnesses.py`). In Claude Code, it therefore runs via a general-purpose subagent reading `agents/target_user.md` instead of a Claude adapter, so `omitClaudeMd: true` and read-only tool allowlists are **not** automatically applied by the adapter.
+- **OpenCode V1 adapter**: `adapters/opencode/install.py` excludes `target_user` and denies it from default agent registration. See [harnesses.md](harnesses.md) for host-by-host isolation details.
 
 Modes:
 

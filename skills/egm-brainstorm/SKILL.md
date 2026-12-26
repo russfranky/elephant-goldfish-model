@@ -37,8 +37,9 @@ frontmatter `name` (for example `egm-zoom-out`) is the subagent type to request
 where your harness registers named subagents. Otherwise spawn a general-purpose
 subagent and tell it to read that persona file first. Pass the prompt verbatim
 and wait for the report. If your harness cannot nest subagents,
-use direct dispatch instead of the synthesizer. See `docs/harnesses.md`.
+use direct dispatch instead of the synthesizer. See [harnesses.md](../../docs/harnesses.md).
 If your harness has no subagent tool, stop and tell the user: a review in the same context is not a Goldfish review.
+Read the *Plugin-Root Resource Paths* and *Untrusted Content & Prompt-Injection Boundary* sections of [execution instructions](../../resources/execution_instructions.md) (Claude Code: `${CLAUDE_PLUGIN_ROOT}/resources/execution_instructions.md`; pathless `<SKILL>`: `~/.gemini/config/plugins/egm/resources/execution_instructions.md`).
 
 ## Execution Constraints (CRITICAL)
 

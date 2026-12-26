@@ -185,10 +185,14 @@ def _reject_json_constant(value: str) -> None:
   raise ValueError(f"Non-standard JSON constant {value!r} is not allowed")
 
 
+def _is_symlink_or_junction(path: Path) -> bool:
+  return path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction())
+
+
 def _read_bounded_utf8(path: Path, max_bytes: int | None = None) -> str:
   """Read a regular UTF-8 file safely without following symlinks or exceeding max_bytes."""
   limit = MAX_INPUT_BYTES if max_bytes is None else max_bytes
-  if path.is_symlink():
+  if _is_symlink_or_junction(path):
     raise ValueError(f"Refusing symlink input: {path}")
   flags = (
       os.O_RDONLY
@@ -201,6 +205,8 @@ def _read_bounded_utf8(path: Path, max_bytes: int | None = None) -> str:
   except OSError as exc:
     if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", -1)}:
       raise ValueError(f"Refusing symlink input: {path}") from exc
+    if exc.errno == errno.ENXIO:
+      raise ValueError(f"Input path must be a regular file: {path}") from exc
     raise ValueError(f"Could not open {path}: {exc.strerror or exc}") from exc
 
   try:
@@ -226,13 +232,18 @@ def _read_bounded_utf8(path: Path, max_bytes: int | None = None) -> str:
 
 
 def _write_utf8_no_symlink(path: Path, content: str) -> None:
-  """Write UTF-8 text to a regular file without following a symlink target."""
-  if path.is_symlink():
+  """Write UTF-8 text to a regular file without following symlink targets or parents."""
+  if _is_symlink_or_junction(path):
     raise ValueError(f"Refusing symlink output: {path}")
+  anchor = Path(path.anchor) if path.anchor else Path(".")
+  for parent in path.parents:
+    if parent == anchor or str(parent) in ("", "."):
+      break
+    if _is_symlink_or_junction(parent):
+      raise ValueError(f"Refusing symlink parent in output path: {parent}")
   flags = (
       os.O_WRONLY
       | os.O_CREAT
-      | os.O_TRUNC
       | getattr(os, "O_NOFOLLOW", 0)
       | getattr(os, "O_NONBLOCK", 0)
       | getattr(os, "O_BINARY", 0)
@@ -242,6 +253,8 @@ def _write_utf8_no_symlink(path: Path, content: str) -> None:
   except OSError as exc:
     if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", -1)}:
       raise ValueError(f"Refusing symlink output: {path}") from exc
+    if exc.errno == errno.ENXIO:
+      raise ValueError(f"Output path must be a regular file: {path}") from exc
     raise ValueError(f"Could not open output {path}: {exc.strerror or exc}") from exc
 
   try:
@@ -254,15 +267,16 @@ def _write_utf8_no_symlink(path: Path, content: str) -> None:
     info = os.fstat(handle.fileno())
     if not stat.S_ISREG(info.st_mode):
       raise ValueError(f"Output path must be a regular file: {path}")
+    handle.truncate(0)
     handle.write(content.encode("utf-8"))
 
 
 def _has_symlink_component(base: Path, rel_path: Path) -> bool:
-  """Return True if any path component strictly below base is a symlink."""
+  """Return True if any path component strictly below base is a symlink or junction."""
   current = base
   for part in rel_path.parts:
     current = current / part
-    if current.is_symlink():
+    if _is_symlink_or_junction(current):
       return True
   return False
 
@@ -307,7 +321,7 @@ def _discover_scenario_files_with_errors(
     for skill_dir in sorted(parent.iterdir()):
       if skill_dir.name.startswith((".", "_")):
         continue
-      if skill_dir.is_symlink():
+      if _is_symlink_or_junction(skill_dir):
         errors.append(
             f"Refusing symlink skill directory: "
             f"{_display_path(repo_root, skill_dir)}"
@@ -316,7 +330,7 @@ def _discover_scenario_files_with_errors(
       if not skill_dir.is_dir():
         continue
       scenarios_file = skill_dir / "test_scenarios.yaml"
-      if not scenarios_file.is_symlink():
+      if not _is_symlink_or_junction(scenarios_file):
         try:
           scenarios_file.resolve().relative_to(root_resolved)
         except ValueError:
@@ -1101,33 +1115,68 @@ class _DescribeAction(argparse.Action):
     raise _DescribeRequested()
 
 
+class _AgentArgumentError(Exception):
+  """Raised by _AgentArgumentParser to emit structured errors cleanly."""
+
+  def __init__(self, message: str) -> None:
+    super().__init__(message)
+    self.message = message
+
+
+def _argv_wants_json(argv: Sequence[str]) -> bool:
+  for token in argv:
+    if token == "--":
+      return False
+    if token == "--json":
+      return True
+  return False
+
+
+class _AgentArgumentParser(argparse.ArgumentParser):
+  def error(self, message: str):
+    raise _AgentArgumentError(message)
+
+
 CLI_DESCRIPTOR: dict[str, object] = {
     "tool": "eval_scenarios.py",
     "schema_version": "1.0",
     "description": __doc__.strip().splitlines()[0] if __doc__ else "",
-    "usage": "python3 scripts/eval_scenarios.py [--repo-root PATH] {audit,export,grade} [flags]",
+    "usage": "python3 scripts/eval_scenarios.py [--repo-root PATH] {audit,export,grade} [--repo-root PATH] [flags]",
     "subcommands": {
         "audit": "Validate scenario YAML schemas, regex safety, rule paths, and negative-assertion floor.",
         "export": "Export validated scenarios as UTF-8 JSONL.",
         "grade": "Deterministically score recorded JSONL responses (pass@k, pass^k, partial credit).",
     },
     "flags": [
-        {"name": "--describe", "required": False, "type": "flag", "description": "Print this JSON contract and exit 0."},
-        {"name": "--repo-root", "required": False, "type": "path", "description": "Repository root containing skills/ and openai/skills/."},
-        {"name": "--skill", "required": False, "type": "str", "description": "Filter to one skill name."},
-        {"name": "--min-negative-per-skill", "required": False, "type": "int", "description": "Minimum negative assertions per skill (audit)."},
-        {"name": "--max-regex-ms", "required": False, "type": "float", "description": "Max probe latency (ms) and ReDoS static check (audit)."},
-        {"name": "--responses", "required": True, "type": "path", "description": "Input JSONL responses file (grade)."},
-        {"name": "--fail-under", "required": False, "type": "float", "description": "Minimum overall trial pass percentage 0-100 (grade)."},
-        {"name": "--per-skill-fail-under", "required": False, "type": "float", "description": "Minimum per-skill trial pass percentage 0-100 (grade)."},
-        {"name": "--output", "required": False, "type": "path", "description": "Output JSONL path (export, refuses symlinks)."},
-        {"name": "--json", "required": False, "type": "flag", "description": "Emit JSON output or error envelope (audit, grade)."},
+        {"name": "--describe", "required": False, "commands": ["root", "audit", "export", "grade"], "type": "flag", "description": "Print this JSON contract and exit 0."},
+        {"name": "--repo-root", "required": False, "commands": ["root", "audit", "export", "grade"], "type": "path", "description": "Repository root containing skills/ and openai/skills/."},
+        {"name": "--skill", "required": False, "commands": ["audit", "export", "grade"], "type": "str", "description": "Filter to one skill name."},
+        {"name": "--min-negative-per-skill", "required": False, "commands": ["audit"], "type": "int", "description": "Minimum negative assertions per skill (audit)."},
+        {"name": "--max-regex-ms", "required": False, "commands": ["audit"], "type": "float", "description": "Max probe latency (ms) and ReDoS static check (audit)."},
+        {"name": "--responses", "required": False, "commands": ["grade"], "type": "path", "description": "Input JSONL responses file (required for grade)."},
+        {"name": "--fail-under", "required": False, "commands": ["grade"], "type": "float", "description": "Minimum overall trial pass percentage 0-100 (grade)."},
+        {"name": "--per-skill-fail-under", "required": False, "commands": ["grade"], "type": "float", "description": "Minimum per-skill trial pass percentage 0-100 (grade)."},
+        {"name": "--output", "required": False, "commands": ["export"], "type": "path", "description": "Output JSONL path (export, refuses symlinks)."},
+        {"name": "--json", "required": False, "commands": ["audit", "grade"], "type": "flag", "description": "Emit JSON output or error envelope (audit, grade)."},
     ],
     "exit_codes": {"0": "Audit passed, export succeeded, grade met thresholds, or --describe emitted.", "1": "Validation failure, threshold miss, or invalid argument value.", "2": "Invalid argparse CLI syntax."},
     "json_output_schema": {
         "audit": {"ok": "bool", "skills": "list[dict]", "totals": "dict", "errors": "list[str]"},
-        "grade": {"trials_total": "int", "trials_passed": "int", "trial_pass_rate": "float", "mean_pass_at_k": "float", "mean_pass_pow_k": "float", "skills": "list[dict]", "trials": "list[dict]"},
-        "error": {"ok": False, "error": {"code": "invalid_input", "message": "str", "hint": "str"}},
+        "grade": {
+            "ok": "bool",
+            "trials_total": "int",
+            "trials_passed": "int",
+            "trial_pass_rate": "float",
+            "assertions_total": "int",
+            "assertions_passed": "int",
+            "assertion_pass_rate": "float",
+            "mean_pass_at_k": "float",
+            "mean_pass_pow_k": "float",
+            "skills": "list[dict]",
+            "scenarios": "list[dict]",
+            "trials": "list[dict]",
+        },
+        "error": {"ok": False, "error": {"code": "invalid_input | invalid_arguments", "message": "str", "hint": "str"}},
     },
 }
 
@@ -1157,8 +1206,8 @@ def _hint_for_value_error(message: str) -> str:
   return "Run `python3 scripts/eval_scenarios.py --describe` to inspect valid flags and schemas."
 
 
-def build_parser() -> argparse.ArgumentParser:
-  parser = argparse.ArgumentParser(description=__doc__)
+def build_parser() -> _AgentArgumentParser:
+  parser = _AgentArgumentParser(description=__doc__)
   parser.add_argument(
       "--describe",
       action=_DescribeAction,
@@ -1170,10 +1219,23 @@ def build_parser() -> argparse.ArgumentParser:
       default=DEFAULT_REPO_ROOT,
       help="Repository root containing skills/ and openai/skills/.",
   )
-  subparsers = parser.add_subparsers(dest="command", required=True)
+  subparsers = parser.add_subparsers(
+      dest="command", required=True, parser_class=_AgentArgumentParser
+  )
 
   audit_parser = subparsers.add_parser(
       "audit", help="Validate scenario schemas, regexes, paths, and coverage."
+  )
+  audit_parser.add_argument(
+      "--describe",
+      action=_DescribeAction,
+      help="Print machine-readable CLI schema as JSON and exit 0.",
+  )
+  audit_parser.add_argument(
+      "--repo-root",
+      type=Path,
+      default=argparse.SUPPRESS,
+      help="Repository root containing skills/ and openai/skills/.",
   )
   audit_parser.add_argument("--skill", help="Filter to a single skill name.")
   audit_parser.add_argument(
@@ -1198,6 +1260,17 @@ def build_parser() -> argparse.ArgumentParser:
   export_parser = subparsers.add_parser(
       "export", help="Export validated scenarios as JSONL."
   )
+  export_parser.add_argument(
+      "--describe",
+      action=_DescribeAction,
+      help="Print machine-readable CLI schema as JSON and exit 0.",
+  )
+  export_parser.add_argument(
+      "--repo-root",
+      type=Path,
+      default=argparse.SUPPRESS,
+      help="Repository root containing skills/ and openai/skills/.",
+  )
   export_parser.add_argument("--skill", help="Filter to a single skill name.")
   export_parser.add_argument(
       "--output", type=Path, help="Optional output JSONL path (defaults to stdout)."
@@ -1205,6 +1278,17 @@ def build_parser() -> argparse.ArgumentParser:
 
   grade_parser = subparsers.add_parser(
       "grade", help="Grade recorded JSONL responses deterministically."
+  )
+  grade_parser.add_argument(
+      "--describe",
+      action=_DescribeAction,
+      help="Print machine-readable CLI schema as JSON and exit 0.",
+  )
+  grade_parser.add_argument(
+      "--repo-root",
+      type=Path,
+      default=argparse.SUPPRESS,
+      help="Repository root containing skills/ and openai/skills/.",
   )
   grade_parser.add_argument(
       "--responses", type=Path, required=True, help="Input JSONL responses file."
@@ -1233,13 +1317,26 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
   if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+  raw_argv = list(sys.argv[1:] if argv is None else argv)
   parser = build_parser()
   try:
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
   except _DescribeRequested:
     print(json.dumps(CLI_DESCRIPTOR, indent=2, ensure_ascii=False, allow_nan=False))
     return 0
+  except _AgentArgumentError as exc:
+    if _argv_wants_json(raw_argv):
+      print(json.dumps({
+          "ok": False,
+          "error": {
+              "code": "invalid_arguments",
+              "message": exc.message,
+              "hint": "Run with --describe to inspect valid flags and usage.",
+          },
+      }, indent=2, ensure_ascii=False, allow_nan=False))
+    print(f"Error: {exc.message}", file=sys.stderr)
+    return 2
   repo_root = args.repo_root
 
   try:
@@ -1286,16 +1383,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.per_skill_fail_under == 0.0:
           args.per_skill_fail_under = 0.0
       report = grade_responses(repo_root, args.responses, skill=args.skill)
-      if args.json:
-        print(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False))
-      else:
-        print(
-            _format_grade_text(
-                report,
-                args.fail_under,
-                per_skill_fail_under=args.per_skill_fail_under,
-            )
-        )
       overall_ok = _meets_threshold(
           int(report["trials_passed"]),
           int(report["trials_total"]),
@@ -1311,7 +1398,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             for item in report["skills"]  # type: ignore[union-attr]
         )
-      return 0 if (overall_ok and per_skill_ok) else 1
+      report["ok"] = overall_ok and per_skill_ok
+      if args.json:
+        print(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False))
+      else:
+        print(
+            _format_grade_text(
+                report,
+                args.fail_under,
+                per_skill_fail_under=args.per_skill_fail_under,
+            )
+        )
+      return 0 if report["ok"] else 1
   except ValueError as exc:
     if getattr(args, "json", False):
       print(json.dumps({
