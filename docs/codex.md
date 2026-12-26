@@ -28,12 +28,12 @@ claim the document skill is installed.
 
 ## Install and locate the plugin
 
-For the desktop app, install the [published EGM plugin](https://chatgpt.com/plugins/plugins_6aeb90f47ec88191a3c107e01d3eb357). This listing is desktop-only.
+For the desktop app, the [published EGM plugin](https://chatgpt.com/plugins/plugins_6aeb90f47ec88191a3c107e01d3eb357) ships upstream Google EGM (desktop-only listing). To install this repository's build, see [Test a local package](#test-a-local-package).
 
 For Codex CLI, install the whole plugin, including its personas and standards:
 
 ```sh
-codex plugin marketplace add google/elephant-goldfish-model
+codex plugin marketplace add russfranky/elephant-goldfish-model
 codex plugin add egm@egm
 ```
 
@@ -115,13 +115,13 @@ Do not use `file://` links in Codex chat.
 ## Verification
 
 Run the offline packaging checks with `pytest tests/unit`. The opt-in native
-workflow tests are documented in [TESTING.md](https://github.com/google/elephant-goldfish-model/blob/main/TESTING.md). They require
+workflow tests are documented in [TESTING.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/TESTING.md). They require
 an authenticated Codex CLI and consume model usage. Installing or discovering
 the plugin alone does not establish end-to-end workflow support.
 
 ## ChatGPT
 
-Install the [published EGM plugin](https://chatgpt.com/plugins/plugins_6aeb90f47ec88191a3c107e01d3eb357) in the ChatGPT desktop app. This listing is desktop-only; it does not establish support for cloud Work sessions.
+The [published EGM plugin](https://chatgpt.com/plugins/plugins_6aeb90f47ec88191a3c107e01d3eb357) in the ChatGPT desktop app ships upstream Google EGM (desktop-only listing; it does not establish support for cloud Work sessions). To test this repository's build, see below.
 
 ### Test a local package
 
@@ -158,7 +158,7 @@ retaining native reviewer-isolation evidence. Mark unperformed checks `not run`.
 Offline packaging checks do not establish that this gate passed.
 
 Enterprise, Business, and Edu workspaces can import the plugin via Admin > Plugins > Add > Import marketplace.
-Set the repository URL to `https://github.com/google/elephant-goldfish-model` and marketplace path to `.agents/plugins`.
+Set the repository URL to `https://github.com/russfranky/elephant-goldfish-model` and marketplace path to `.agents/plugins`.
 Skills are accessible via `@egm` for direct interaction.
 Check the native tools in the current chat before starting a Goldfish review.
 Some ChatGPT Work sessions expose native `spawn_agent` with `fork_turns: "none"`.

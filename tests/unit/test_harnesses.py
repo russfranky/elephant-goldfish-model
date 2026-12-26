@@ -109,9 +109,6 @@ def test_compatibility_metadata_matches_root(path: str) -> None:
   for field in ("author", "homepage", "repository", "license"):
     if field in manifest:
       expected = canonical[field]
-      if path == ".claude-plugin/plugin.json" and field == "author":
-        # Anthropic's directory lists Google plugins under the legal entity.
-        expected = {"name": "Google LLC"}
       assert manifest[field] == expected, f"{path}: {field} drift"
   if "interface" in manifest:
     assert manifest["interface"]["developerName"] == canonical["author"]["name"]
@@ -160,6 +157,8 @@ def test_marketplace_resolves_shared_package(path: str) -> None:
         "authentication": "ON_INSTALL",
     }
     assert entry["category"] == "Productivity"
+  if path == ".cursor-plugin/marketplace.json":
+    assert marketplace["owner"] == canonical["author"]
 
 
 @pytest.mark.parametrize("name", REVIEWERS)

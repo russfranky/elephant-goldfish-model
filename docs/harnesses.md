@@ -8,19 +8,19 @@ text.
 
 | Harness | Install |
 | --- | --- |
-| ChatGPT desktop | Install the [published EGM plugin](https://chatgpt.com/plugins/plugins_6aeb90f47ec88191a3c107e01d3eb357) (desktop-only listing); see [packaging](codex.md#test-a-local-package) for personal testing |
-| Codex desktop | Install the [published EGM plugin](https://chatgpt.com/plugins/plugins_6aeb90f47ec88191a3c107e01d3eb357) (desktop-only listing) |
-| Antigravity CLI | `agy plugin install https://github.com/google/elephant-goldfish-model` |
+| ChatGPT desktop | Upstream Google release via [published EGM plugin](https://chatgpt.com/plugins/plugins_6aeb90f47ec88191a3c107e01d3eb357) (desktop-only listing); for this repository's build, see [packaging](codex.md#test-a-local-package) |
+| Codex desktop | Upstream Google release via [published EGM plugin](https://chatgpt.com/plugins/plugins_6aeb90f47ec88191a3c107e01d3eb357) (desktop-only listing); for this repository's build, see [packaging](codex.md#test-a-local-package) |
+| Antigravity CLI | `agy plugin install https://github.com/russfranky/elephant-goldfish-model` |
 | Antigravity App | Run `/plugin` or see [installation instructions](#antigravity-app-and-antigravity-for-ides) |
 | Antigravity for IDEs | Run `/plugin` or see [installation instructions](#antigravity-app-and-antigravity-for-ides) |
 | Antigravity IDE (standalone) | Not supported; see [installation instructions](#antigravity-app-and-antigravity-for-ides) |
-| Claude Code | `claude plugin marketplace add google/elephant-goldfish-model && claude plugin install egm@egm` |
-| Claude Cowork | Install from claude.ai/plugins or the Cowork plugin panel via marketplace `google/elephant-goldfish-model` |
-| Codex CLI | `codex plugin marketplace add google/elephant-goldfish-model && codex plugin add egm@egm` |
-| ChatGPT workspace import | Admin > Plugins > Add > Import marketplace, repo URL `https://github.com/google/elephant-goldfish-model`, path `.agents/plugins`; cloud review limits still apply |
-| omp | `omp plugin marketplace add google/elephant-goldfish-model && omp plugin install egm@egm` |
-| Muse | `git clone https://github.com/google/elephant-goldfish-model.git && muse plugins install ./elephant-goldfish-model --scope user && muse plugins approve egm` |
-| ZCode | Reported, not independently tested: Settings > Plugin Management > Discover > `+`, enter `google/elephant-goldfish-model` (#368 also mentions the full repository URL; which form ZCode requires is unconfirmed), then Get |
+| Claude Code | `claude plugin marketplace add russfranky/elephant-goldfish-model && claude plugin install egm@egm` |
+| Claude Cowork | Install from claude.ai/plugins or the Cowork plugin panel via marketplace `russfranky/elephant-goldfish-model` |
+| Codex CLI | `codex plugin marketplace add russfranky/elephant-goldfish-model && codex plugin add egm@egm` |
+| ChatGPT workspace import | Admin > Plugins > Add > Import marketplace, repo URL `https://github.com/russfranky/elephant-goldfish-model`, path `.agents/plugins`; cloud review limits still apply |
+| omp | `omp plugin marketplace add russfranky/elephant-goldfish-model && omp plugin install egm@egm` |
+| Muse | `git clone https://github.com/russfranky/elephant-goldfish-model.git && muse plugins install ./elephant-goldfish-model --scope user && muse plugins approve egm` |
+| ZCode | Reported, not independently tested: Settings > Plugin Management > Discover > `+`, enter `russfranky/elephant-goldfish-model` (#368 also mentions the full repository URL; which form ZCode requires is unconfirmed), then Get |
 
 Install the whole plugin. Skill-only installers that copy `skills/` alone
 break EGM, because the skills read `agents/` and
@@ -28,8 +28,8 @@ break EGM, because the skills read `agents/` and
 
 ### Antigravity App and Antigravity for IDEs
 
-- **Antigravity App**: Run `/plugin`, ask the agent `Install https://github.com/google/elephant-goldfish-model`, or manually install into `~/.gemini/config/plugins/egm/` using the commands below.
-- **Antigravity for IDEs (Extension for Visual Studio Code)**: Run `/plugin`, ask the agent `Install https://github.com/google/elephant-goldfish-model`, or manually install into `~/.gemini/config/plugins/egm/` using the commands below.
+- **Antigravity App**: Run `/plugin`, ask the agent `Install https://github.com/russfranky/elephant-goldfish-model`, or manually install into `~/.gemini/config/plugins/egm/` using the commands below.
+- **Antigravity for IDEs (Extension for Visual Studio Code)**: Run `/plugin`, ask the agent `Install https://github.com/russfranky/elephant-goldfish-model`, or manually install into `~/.gemini/config/plugins/egm/` using the commands below.
 - **Antigravity IDE (Standalone)**: Not supported at this time. Although the plugin and skills load from `~/.gemini/config/plugins/egm/`, standalone Antigravity IDE (tested on macOS and Linux) does not expose the fresh-context subagent tool (`invoke_subagent`) required for Goldfish reviews (`/egm-brainstorm` and `/egm-review`).
 
 The Antigravity App and Antigravity for IDEs share the global plugin directory
@@ -39,7 +39,7 @@ The Antigravity App and Antigravity for IDEs share the global plugin directory
 remove `~/.gemini/config/plugins/egm` first when updating):
 
 ```sh
-git clone https://github.com/google/elephant-goldfish-model.git
+git clone https://github.com/russfranky/elephant-goldfish-model.git
 cd elephant-goldfish-model
 mkdir -p ~/.gemini/config/plugins/egm
 cp -R plugin.json README.md LICENSE skills agents resources docs assets ~/.gemini/config/plugins/egm/
@@ -175,13 +175,13 @@ control is verified here for Codex or Antigravity.
 
 In omp, `skill://` reads are confined to each skill's own folder and reject `..` traversal, so plugin-root assets (`resources/`, `agents/`, `docs/`) cannot be read through `skill://` paths ([#455](https://github.com/google/elephant-goldfish-model/issues/455)). Until a dedicated omp adapter lands under [#186](https://github.com/google/elephant-goldfish-model/issues/186), resolve the physical plugin root two directories above the skill folder (for example via `realpath skill://<name>` or the physical path printed in the header of `read skill://<name>`) and read plugin-root assets by absolute path.
 
-**Muse** (1.4.14) has a working installation path. `muse plugins validate` reports the plugin valid with all seven skills and all ten agent adapters supported; every agent tool projection is unsupported, so Claude tool allowlists do not restrict Muse reviewers. Install from a local path; `marketplace add` on this repository discovers zero plugins because Muse reads the Codex catalog first. End-to-end workflow fixtures passed on 2026-10-30 (brainstorm, draft, and uninterrupted review with 15 fresh-context reviewers); named `egm/egm-*` agents cannot be spawned in this runtime, so reviewers used the general-purpose fallback reading the installed persona first. See the [Muse guide](https://github.com/google/elephant-goldfish-model/blob/main/docs/muse.md). No skill routes a Muse session to that guide yet ([#252](https://github.com/google/elephant-goldfish-model/issues/252)), so point the session at it.
+**Muse** (1.4.14) has a working installation path. `muse plugins validate` reports the plugin valid with all seven skills and all ten agent adapters supported; every agent tool projection is unsupported, so Claude tool allowlists do not restrict Muse reviewers. Install from a local path; `marketplace add` on this repository discovers zero plugins because Muse reads the Codex catalog first. End-to-end workflow fixtures passed on 2026-10-30 (brainstorm, draft, and uninterrupted review with 15 fresh-context reviewers); named `egm/egm-*` agents cannot be spawned in this runtime, so reviewers used the general-purpose fallback reading the installed persona first. See the [Muse guide](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/muse.md). No skill routes a Muse session to that guide yet ([#252](https://github.com/google/elephant-goldfish-model/issues/252)), so point the session at it.
 
 **ZCode** ([#368](https://github.com/google/elephant-goldfish-model/issues/368)) has a reported installation path that has not been independently tested. The reporter tested ZCode 3.17.2 (Linux) with EGM v0.1.1 at commit `5382b17`, which has seven skills; `egm-lite` and the later `.claude-plugin/marketplace.json` metadata changes landed after that commit and are untested on ZCode. According to the report, ZCode reads `.zcode-plugin/plugin.json`, then `.claude-plugin/plugin.json`, then `.codex-plugin/plugin.json`, loads Claude-style marketplaces, expands `${CLAUDE_PLUGIN_ROOT}` in skill content, and copies the whole plugin directory into its cache, which would meet the whole-plugin rule above. #368 attaches no logs, traces, or ZCode documentation for these details. The report says all seven skills register under the `/egm:` namespace and all ten agents (eight reviewer personas, the synthesizer, and the bootstrap orchestrator) register as named subagent types. Still unverified: whether reviewers spawn as named agents or through the generic subagent fallback, parent-turn isolation, host-instruction exclusion (`omitClaudeMd`), read-only tool enforcement, and the end-to-end workflow fixtures.
 
-**Windsurf** (renamed Devin Desktop on 2026-06-02; [#376](https://github.com/google/elephant-goldfish-model/issues/376)) has experimental workspace routing. The rule and workflow files resolve the shared `skills/*/SKILL.md`, `agents/*.md`, and `resources/document_standards/*.md` files directly. They do not copy skill text. Goldfish reviews stop if fresh-context, read-only subagent delegation is unavailable, and reviewers launch on the host's read-only subagent profile. Devin CLI 3000.12.43 runs on 2026-11-10 passed routing, human pauses, read-only reviewers, and parent-marker isolation with every file write denied, so no workflow ran to a final artifact. Devin Desktop and the Devin CLI run the same agent, Devin Local, which replaced Cascade. The Devin Desktop IDE remains untested. The CLI does not list `.windsurf/workflows/` as slash commands; `/egm-*` requests route through the rule. Denying a permission prompt ends the host's turn without a message; send a follow-up message to continue. See the [design](https://github.com/google/elephant-goldfish-model/blob/main/docs/designs/windsurf_support.md#recorded-cli-evidence-2026-11-10) for the evidence.
+**Windsurf** (renamed Devin Desktop on 2026-06-02; [#376](https://github.com/google/elephant-goldfish-model/issues/376)) has experimental workspace routing. The rule and workflow files resolve the shared `skills/*/SKILL.md`, `agents/*.md`, and `resources/document_standards/*.md` files directly. They do not copy skill text. Goldfish reviews stop if fresh-context, read-only subagent delegation is unavailable, and reviewers launch on the host's read-only subagent profile. Devin CLI 3000.12.43 runs on 2026-11-10 passed routing, human pauses, read-only reviewers, and parent-marker isolation with every file write denied, so no workflow ran to a final artifact. Devin Desktop and the Devin CLI run the same agent, Devin Local, which replaced Cascade. The Devin Desktop IDE remains untested. The CLI does not list `.windsurf/workflows/` as slash commands; `/egm-*` requests route through the rule. Denying a permission prompt ends the host's turn without a message; send a follow-up message to continue. See the [design](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/windsurf_support.md#recorded-cli-evidence-2026-11-10) for the evidence.
 
-See the [harness test record](https://github.com/google/elephant-goldfish-model/blob/main/TESTING.md#harness-test-record) for tested surfaces and limits.
+See the [harness test record](https://github.com/russfranky/elephant-goldfish-model/blob/main/TESTING.md#harness-test-record) for tested surfaces and limits.
 
 We welcome contributors who want to help verify and expand harness support.
 
@@ -197,4 +197,4 @@ support for another harness:
    (`docs/harnesses.md`).
 3. Verify that `/egm-brainstorm`, `/egm-draft`, and `/egm-review` run end to end,
    and attach verification notes or execution transcripts in your Pull Request description
-   (as outlined in the [Pull Request Template](https://github.com/google/elephant-goldfish-model/blob/main/.github/PULL_REQUEST_TEMPLATE.md)).
+   (as outlined in the [Pull Request Template](https://github.com/russfranky/elephant-goldfish-model/blob/main/.github/PULL_REQUEST_TEMPLATE.md)).

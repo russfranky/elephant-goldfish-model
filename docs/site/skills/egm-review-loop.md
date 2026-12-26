@@ -7,7 +7,7 @@ description: Choose reviewers and standards for your document.
 
 You choose the document, the reviewers, and the standard that each reviewer applies. Fresh reviewers read the document. The assistant applies the fixes you approve. The review repeats until two rounds in a row find no serious problem, or until it reaches five rounds. At five rounds, the assistant asks you how to continue.
 
-The eight built-in reviewers check structure, writing style, clarity for a new reader, design decisions, readiness to build, technical detail, unnecessary complexity, and false architectural compromises. Reviewers verify candidate blockers and majors against the supplied context before reporting them, and you can give any reviewer your own standard as a file. (Fork checkouts also include the opt-in, advisory-only `target_user` reviewer.)
+The eight built-in reviewers check structure, writing style, clarity for a new reader, design decisions, readiness to build, technical detail, unnecessary complexity, and false architectural compromises. Reviewers verify candidate blockers and majors against the supplied context before reporting them, and you can give any reviewer your own standard as a file. (This repository also includes the opt-in, advisory-only `target_user` reviewer.)
 
 ## When to use it
 

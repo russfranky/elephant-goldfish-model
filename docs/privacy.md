@@ -32,7 +32,7 @@ no permission-approval hook.
 
 ## Private user segments (Target User Goldfish)
 
-In this fork, optional [Target User Goldfish](target_user.md) segment pairs
+Optional [Target User Goldfish](target_user.md) segment pairs
 (`SOUL.md` and `MEMORY.md`) can contain interview notes and user quotes.
 
 - `.gitignore` fails closed for `docs/users/*`, allowing only
@@ -52,9 +52,11 @@ packages. Website and development tooling are also excluded.
 
 ## Questions
 
-Use the [issue tracker](https://github.com/google/elephant-goldfish-model/issues)
-for general questions. Do not include credentials, private documents, or personal
+Submit changes or fixes for this repository via
+[pull requests](https://github.com/russfranky/elephant-goldfish-model/pulls), or
+use the upstream [google/elephant-goldfish-model issue tracker](https://github.com/google/elephant-goldfish-model/issues)
+for upstream questions. Do not include credentials, private documents, or personal
 data in public reports. For security vulnerabilities, follow the
-[Security policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md) (fork only).
+[Security policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md).
 This notice describes the plugin's data flow; it does not replace the privacy
 policies of the host or services the user invokes.

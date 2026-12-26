@@ -127,11 +127,14 @@ With GitHub CLI installed, run these commands from that directory:
 ```sh
 sha256sum -c SHA256SUMS
 for archive in egm-claude-*.zip egm-openai-*.zip; do
-  gh attestation verify "$archive" --repo google/elephant-goldfish-model \
-    --signer-workflow google/elephant-goldfish-model/.github/workflows/release.yml \
+  gh attestation verify "$archive" --repo russfranky/elephant-goldfish-model \
+    --signer-workflow russfranky/elephant-goldfish-model/.github/workflows/release.yml \
     --source-ref refs/heads/main || exit 1
 done
 ```
+
+For upstream Google releases (`v0.1.x`), pass `--repo google/elephant-goldfish-model`
+and `--signer-workflow google/elephant-goldfish-model/.github/workflows/release.yml`.
 
 The workflow signs both ZIP digests and stores provenance in GitHub before
 creating a draft. The same attestation is attached to the release as
@@ -139,8 +142,8 @@ creating a draft. The same attestation is attached to the release as
 against that downloaded bundle, pass it with `--bundle`:
 
 ```sh
-gh attestation verify egm-claude-0.1.2.zip --repo google/elephant-goldfish-model \
-  --bundle egm-v0.1.2.intoto.jsonl
+gh attestation verify egm-claude-0.2.0.zip --repo russfranky/elephant-goldfish-model \
+  --bundle egm-v0.2.0.intoto.jsonl
 ```
 
 Add the same `--signer-workflow` and `--source-ref` flags as above.

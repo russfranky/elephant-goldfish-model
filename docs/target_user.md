@@ -12,7 +12,7 @@ It is a model, not a person. It never claims to be human.
 
 | Property | Value |
 | :--- | :--- |
-| Role | Opt-in modeled user-segment reviewer (fork only) |
+| Role | Opt-in modeled user-segment reviewer (extension beyond upstream EGM) |
 | Default status | Not included in default review stages (`egm-review`) |
 | Severity cap | `Advisory Major` (max 5 per session), `Advisory Nit`, or `VALIDATE` (never `Blocker`) |
 | Convergence impact | Never blocks clean rounds or merges |
@@ -31,9 +31,9 @@ It is a model, not a person. It never claims to be human.
 - Not a default reviewer. It is not in the default review stages.
 - Not for code correctness, architecture, or spec buildability. Use other Goldfish for those.
 
-## Fork note
+## Availability
 
-Target User is available in the russfranky fork only. The README install commands point to `google/elephant-goldfish-model` upstream, which does not include `target_user`. To use it, check out this fork and use its `agents/` and `skills/` files.
+Target User Goldfish is included in `russfranky/elephant-goldfish-model` installs and packaged runtime archives as an opt-in extension beyond upstream `google/elephant-goldfish-model`. If you previously installed upstream `google/elephant-goldfish-model` or the upstream ChatGPT desktop store listing, reinstall from `russfranky/elephant-goldfish-model` (or build a local archive with `scripts/pack_plugin.py`).
 
 ## Create a segment pair
 
