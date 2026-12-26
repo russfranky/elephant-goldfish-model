@@ -3,10 +3,12 @@ name: egm-review
 license: Apache-2.0
 disable-model-invocation: true
 description: >-
-  Orchestrates the EGM Goldfish Review Protocol. Used as part of the EGM
-  process to perform design document reviews. Executes five review phases:
+  Orchestrates the EGM Goldfish Review Protocol. Executes five review phases:
   Initial Zoom Out Review, Comprehension Review, Design Critique, Intermediate
-  Zoom Out Review, and Implementation Readiness.
+  Zoom Out Review, and Implementation Readiness. Use when running the fixed
+  five-stage Goldfish review protocol on a software design document. Don't use
+  for non-software documents or custom/opt-in target_user reviewer selection
+  (use egm-review-loop).
 metadata:
   logo: assets/icon.svg
 ---

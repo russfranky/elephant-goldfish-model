@@ -4,9 +4,10 @@ license: Apache-2.0
 disable-model-invocation: true
 description: >-
   Drafts a design document section-by-section using the concepts brief from
-  egm-brainstorm (or user notes). This is the second step in the Elephant-Goldfish (EGM)
-  feature flow. Use when you are ready to write a design doc after aligning on
-  requirements + solution.
+  egm-brainstorm (or user notes). This is the second step in the
+  Elephant-Goldfish (EGM) feature flow. Use when turning an aligned brief or
+  notes into a section-by-section design document with human gates. Don't use
+  to explore an unformed idea (use egm-brainstorm) or to write production code.
 metadata:
   logo: assets/icon.svg
 ---

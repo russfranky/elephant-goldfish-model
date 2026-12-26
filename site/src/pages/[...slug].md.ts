@@ -16,6 +16,10 @@ export const GET: APIRoute = ({ props }) => {
   const processor = unified().use(remarkParse).use(remarkGfm).use(remarkStringify);
   const tree = processor.parse(entry.body ?? '');
   transformRepositoryMarkdown(tree, resolve(entry.filePath));
-  const markdown = `# ${entry.data.title}\n\n${entry.data.description ?? ''}\n\n${processor.stringify(tree)}`;
+  const desc = entry.data.description?.trim();
+  const body = processor.stringify(tree);
+  const markdown = desc
+    ? `# ${entry.data.title}\n\n> ${desc}\n\n${body}`
+    : `# ${entry.data.title}\n\n${body}`;
   return new Response(markdown, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
 };

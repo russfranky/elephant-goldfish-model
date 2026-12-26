@@ -174,11 +174,103 @@ def _write(sources: dict[Path, Path], folder: Path, archive: Path) -> None:
     raise
 
 
-if __name__ == "__main__":
+class _DescribeRequested(Exception):
+  """Raised by --describe to emit the machine-readable CLI contract."""
+
+
+class _DescribeAction(argparse.Action):
+  def __init__(self, option_strings, dest, help=None):
+    super().__init__(option_strings=option_strings, dest=dest, nargs=0, help=help)
+
+  def __call__(self, parser, namespace, values, option_string=None):
+    raise _DescribeRequested()
+
+
+CLI_DESCRIPTOR: dict[str, object] = {
+    "tool": "pack_plugin.py",
+    "schema_version": "1.0",
+    "description": "Build deterministic Claude and OpenAI runtime plugin folders and ZIP archives.",
+    "usage": "python3 scripts/pack_plugin.py --target {claude,openai} --output DIR [--json]",
+    "flags": [
+        {"name": "--target", "required": True, "choices": sorted(HOST), "description": "Target runtime bundle."},
+        {"name": "--output", "required": True, "type": "path", "description": "Output directory for folder and ZIP."},
+        {"name": "--json", "required": False, "type": "flag", "description": "Emit JSON metadata or error envelope."},
+        {"name": "--describe", "required": False, "type": "flag", "description": "Print this JSON contract and exit 0."},
+    ],
+    "exit_codes": {"0": "Bundle built cleanly or --describe emitted.", "1": "Packaging or validation error."},
+    "json_output_schema": {
+        "success": {"ok": True, "target": "str", "folder": "str", "archive": "str", "files": "int", "bytes": "int", "sha256": "str"},
+        "error": {"ok": False, "error": {"code": "packaging_error", "message": "str", "hint": "str"}},
+    },
+}
+
+
+def _hint_for_error(message: str) -> str:
+  low = message.lower()
+  if "already exists" in low:
+    return "Pass a fresh --output directory that does not already contain egm-<target> or egm-<target>.zip."
+  if "source tree" in low:
+    return "Choose an --output directory outside the repository root (for example /tmp/egm-claude)."
+  if "symlink" in low:
+    return "Remove symlinks from bundled runtime paths and rerun."
+  if "missing required file" in low:
+    return "Restore the missing bundled file and re-verify required runtime layout."
+  if "hooks" in low or "mcp" in low:
+    return "Remove hooks, mcpServers, mcp, or apps keys from plugin manifests before packaging."
+  return "Run with --describe for usage and verify manifest paths and --output directory."
+
+
+def build_parser() -> argparse.ArgumentParser:
   parser = argparse.ArgumentParser(description=__doc__)
+  parser.add_argument(
+      "--describe",
+      action=_DescribeAction,
+      help="Print machine-readable CLI schema as JSON and exit 0.",
+  )
   parser.add_argument("--target", required=True, choices=HOST)
   parser.add_argument("--output", required=True, type=Path)
-  args = parser.parse_args()
+  parser.add_argument("--json", action="store_true", help="Emit JSON output or error envelope.")
+  return parser
+
+
+def main(argv: list[str] | tuple[str, ...] | None = None) -> int:
+  import hashlib
+
+  parser = build_parser()
+  try:
+    args = parser.parse_args(argv)
+  except _DescribeRequested:
+    print(json.dumps(CLI_DESCRIPTOR, indent=2, ensure_ascii=False, allow_nan=False))
+    return 0
   source_root = Path(__file__).resolve().parents[1]
-  runtime, bundle = build(source_root, args.target, args.output)
-  print(f"Runtime: {runtime}\nZIP: {bundle}")
+  try:
+    runtime, bundle = build(source_root, args.target, args.output)
+  except ValueError as exc:
+    hint = _hint_for_error(str(exc))
+    if args.json:
+      print(json.dumps({
+          "ok": False,
+          "error": {"code": "packaging_error", "message": str(exc), "hint": hint},
+      }, indent=2, ensure_ascii=False, allow_nan=False))
+    print(f"Error: {exc}", file=__import__("sys").stderr)
+    return 1
+  if args.json:
+    raw = bundle.read_bytes()
+    with zipfile.ZipFile(bundle) as zf:
+      file_count = len(zf.namelist())
+    print(json.dumps({
+        "ok": True,
+        "target": args.target,
+        "folder": str(runtime),
+        "archive": str(bundle),
+        "files": file_count,
+        "bytes": len(raw),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }, indent=2, ensure_ascii=False, allow_nan=False))
+  else:
+    print(f"Runtime: {runtime}\nZIP: {bundle}")
+  return 0
+
+
+if __name__ == "__main__":
+  raise SystemExit(main())

@@ -77,6 +77,34 @@ HEADER_RE = re.compile(r"^##\s+(.+?)\s*$")
 FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
 
 
+_CATEGORY_HINTS: dict[str, str] = {
+    "invalid_directory": "Pass a regular directory path under docs/users/<segment>, not a symlink or file.",
+    "missing_directory": "Create docs/users/<segment> by copying docs/users/_template/ before validating.",
+    "missing_file": "Ensure both SOUL.md and MEMORY.md exist inside the segment directory.",
+    "symlink_input": "Replace the symlinked segment file with a regular UTF-8 Markdown file.",
+    "non_regular_file": "Ensure SOUL.md and MEMORY.md are regular files, not directories or FIFOs.",
+    "file_too_large": "Keep SOUL.md and MEMORY.md at or below 1 MiB (1,048,576 bytes).",
+    "read_error": "Check file permissions and ensure the segment file is readable locally.",
+    "empty_file": "Populate the file with all required ## sections copied from docs/users/_template/.",
+    "invalid_utf8": "Re-save the file as valid UTF-8 text without binary bytes.",
+    "missing_section": "Add the missing required ## heading from docs/users/_template/.",
+    "empty_section": "Add concise segment content beneath the empty required ## heading.",
+    "unfilled_placeholder": "Replace every angle-bracket <placeholder> token with real segment details (or pass --allow-template for templates).",
+    "contamination_team_rationale": "Remove internal team rationale, roadmap, OKR, sprint, or backlog text from MEMORY.md.",
+    "contamination_prior_review_artifact": "Remove prior EGM review outputs, PR numbers, or severity labels from MEMORY.md.",
+    "git_check_failed": "Verify git is installed and accessible, or pass --no-git-check for non-git fixtures.",
+    "git_not_ignored": "Add docs/users/* (with !docs/users/_template/) to .gitignore so private segments stay untracked.",
+    "git_tracked": "Untrack the private segment file with git rm --cached and keep it ignored by .gitignore.",
+}
+
+
+def _hint_for_category(category: str) -> str:
+    return _CATEGORY_HINTS.get(
+        category,
+        "Run with --describe for schema details and fix the reported category in docs/users/<segment>.",
+    )
+
+
 @dataclasses.dataclass(frozen=True)
 class ValidationFinding:
     """Privacy-safe validation finding without raw segment text."""
@@ -85,6 +113,7 @@ class ValidationFinding:
     line: int
     category: str
     message: str
+    hint: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -99,7 +128,16 @@ class ValidationResult:
         return {
             "segment_dir": self.segment_dir,
             "ok": self.ok,
-            "findings": [dataclasses.asdict(item) for item in self.findings],
+            "findings": [
+                {
+                    "file": item.file,
+                    "line": item.line,
+                    "category": item.category,
+                    "message": item.message,
+                    "hint": item.hint or _hint_for_category(item.category),
+                }
+                for item in self.findings
+            ],
         }
 
 
@@ -577,8 +615,44 @@ def validate_segment(
     )
 
 
+class _DescribeRequested(Exception):
+    """Raised by --describe to emit the machine-readable CLI contract."""
+
+
+class _DescribeAction(argparse.Action):
+    def __init__(self, option_strings, dest, help=None):
+        super().__init__(option_strings=option_strings, dest=dest, nargs=0, help=help)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        raise _DescribeRequested()
+
+
+CLI_DESCRIPTOR: dict[str, object] = {
+    "tool": "validate_segment.py",
+    "schema_version": "1.0",
+    "description": "Offline privacy-safe validator for Target User Goldfish segment pairs (SOUL.md + MEMORY.md).",
+    "usage": "python3 scripts/validate_segment.py [--allow-template] [--no-git-check] [--json] SEGMENT_DIR",
+    "flags": [
+        {"name": "segment_dir", "required": True, "type": "path", "description": "Path to docs/users/<segment>."},
+        {"name": "--allow-template", "required": False, "type": "flag", "description": "Allow angle-bracket placeholders and template Rules header."},
+        {"name": "--no-git-check", "required": False, "type": "flag", "description": "Skip git tracking and .gitignore checks."},
+        {"name": "--json", "required": False, "type": "flag", "description": "Emit structured JSON findings with static hints (never raw quotes)."},
+        {"name": "--describe", "required": False, "type": "flag", "description": "Print this JSON contract and exit 0."},
+    ],
+    "exit_codes": {"0": "Segment valid or --describe emitted.", "1": "One or more validation findings.", "2": "Invalid argparse CLI syntax."},
+    "json_output_schema": {
+        "result": {"segment_dir": "str", "ok": "bool", "findings": [{"file": "str", "line": "int", "category": "str", "message": "str", "hint": "str"}]},
+    },
+}
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--describe",
+        action=_DescribeAction,
+        help="Print machine-readable CLI schema as JSON and exit 0.",
+    )
     parser.add_argument("segment_dir", type=Path, help="Path to docs/users/<segment>")
     parser.add_argument(
         "--allow-template",
@@ -595,7 +669,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="Emit structured JSON output without raw file lines",
     )
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except _DescribeRequested:
+        print(json.dumps(CLI_DESCRIPTOR, indent=2, ensure_ascii=False, allow_nan=False))
+        return 0
     result = validate_segment(
         args.segment_dir,
         allow_template=args.allow_template,

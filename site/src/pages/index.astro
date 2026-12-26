@@ -13,10 +13,54 @@ const description =
   <script type="application/ld+json" is:inline>
     {
       "@context": "https://schema.org",
-      "@type": "WebSite",
-      "name": "Elephant-Goldfish Model",
-      "alternateName": "EGM",
-      "url": "https://egm.dev/"
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://egm.dev/#website",
+          "name": "Elephant-Goldfish Model",
+          "alternateName": "EGM",
+          "url": "https://egm.dev/",
+          "description": "Develop ideas with context and review documents with fresh eyes. An open-source plugin for AI assistants.",
+          "inLanguage": "en"
+        },
+        {
+          "@type": "WebPage",
+          "@id": "https://egm.dev/#webpage",
+          "url": "https://egm.dev/",
+          "name": "Elephant-Goldfish Model | Draft and review with AI",
+          "description": "Develop ideas with context and review documents with fresh eyes. An open-source plugin for AI assistants.",
+          "inLanguage": "en",
+          "isPartOf": { "@id": "https://egm.dev/#website" },
+          "about": { "@id": "https://egm.dev/#software" },
+          "mainEntity": { "@id": "https://egm.dev/#software" },
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": ["h1", ".lead", ".example .explanation p"]
+          }
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://egm.dev/#software",
+          "name": "Elephant-Goldfish Model",
+          "alternateName": "EGM",
+          "applicationCategory": "DeveloperApplication",
+          "operatingSystem": "Cross-platform",
+          "description": "Develop ideas with context and review documents with fresh eyes. An open-source plugin for AI assistants.",
+          "url": "https://egm.dev/",
+          "license": "https://www.apache.org/licenses/LICENSE-2.0",
+          "isAccessibleForFree": true,
+          "softwareVersion": "0.2.0",
+          "codeRepository": "https://github.com/google/elephant-goldfish-model",
+          "featureList": [
+            "Interactive brainstorming with concepts brief",
+            "Section-by-section specification drafting with human gates",
+            "Isolated fresh-context Goldfish document reviews",
+            "Structured finding resolution",
+            "Configurable multi-agent review loops",
+            "Codebase README bootstrapping and spec-to-code drift reporting"
+          ]
+        }
+      ]
     }
   </script>
   <Nav />

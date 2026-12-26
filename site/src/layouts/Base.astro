@@ -36,7 +36,11 @@ const ogImage = new URL('/og.png', Astro.site);
     <ThemeProvider />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <link rel="canonical" href={canonical} />
+    <link rel="describedby" href="/llms.txt" />
+    <link rel="alternate" type="text/markdown" title="LLMs index" href="/llms.txt" />
+    <link rel="alternate" type="text/markdown" title="Complete documentation (Markdown)" href="/llms-full.txt" />
     <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="color-scheme" content="light dark" />

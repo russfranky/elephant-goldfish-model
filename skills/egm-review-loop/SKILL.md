@@ -6,9 +6,10 @@ description: >-
   Executes the Antagonistic-Review process from the Elephant-Goldfish
   Model (EGM) via an automated multi-agent review loop to audit documents
   against qualitative standards and structural templates, and automatically
-  apply approved fixes. Use when reviewing design docs, READMEs, feature
-  specifications, implementation plans, or verifying document completeness
-  and tone.
+  apply approved fixes. Use when running a configurable multi-agent review loop
+  on design docs, READMEs, non-software plans, or opt-in target_user segments.
+  Don't use when you want the fixed five-stage software design protocol (use
+  egm-review).
 metadata:
   logo: assets/icon.svg
 ---

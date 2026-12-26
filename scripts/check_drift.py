@@ -504,6 +504,17 @@ def scan_drift(
   seen_findings: set[tuple[str, int, str, str]] = set()
   truncated = False
 
+  def _hint_for_category(category: str, target: str) -> str:
+    if category == "Broken Relative Link":
+      return f"Fix the relative link target '{target}', keep it inside --repo-root without symlinks, or annotate an intentional example with <!-- egm-drift:ignore -->."
+    if category == "Missing File":
+      return f"Update '{target}' to an existing repo-relative file path, or annotate an intentional example with <!-- egm-drift:ignore -->."
+    if category == "Out-of-Bounds Line Range":
+      return f"Update the line range in '{target}' to fit within the target file's current line count (1-based, start <= end)."
+    if category == "Missing Symbol at Anchor":
+      return f"Update the symbol name or line range in '{target}' so the referenced identifier appears at that anchor."
+    return f"Review '{target}' against the live codebase or annotate with <!-- egm-drift:ignore -->."
+
   def add_finding(
       doc_rel: str,
       lineno: int,
@@ -526,6 +537,7 @@ def scan_drift(
         "category": category,
         "target": target,
         "detail": detail,
+        "hint": _hint_for_category(category, target),
     })
 
   scanned_count = 0
@@ -803,8 +815,67 @@ def format_markdown(report: dict[str, object]) -> str:
   return "\n".join(lines)
 
 
+class _DescribeRequested(Exception):
+  """Raised by --describe to emit the machine-readable CLI contract."""
+
+
+class _DescribeAction(argparse.Action):
+  def __init__(self, option_strings, dest, help=None):
+    super().__init__(option_strings=option_strings, dest=dest, nargs=0, help=help)
+
+  def __call__(self, parser, namespace, values, option_string=None):
+    raise _DescribeRequested()
+
+
+CLI_DESCRIPTOR: dict[str, object] = {
+    "tool": "check_drift.py",
+    "schema_version": "1.0",
+    "description": "Deterministic offline spec-to-code drift verifier for Markdown documents.",
+    "usage": "python3 scripts/check_drift.py [--repo-root PATH] [--skip-proposed] [--skip-section NAME] [--root-prefix DIR] [--json] [--output PATH] TARGET [TARGET ...]",
+    "flags": [
+        {"name": "targets", "required": True, "type": "list[path]", "description": "Markdown files or directories to scan (relative to --repo-root)."},
+        {"name": "--repo-root", "required": False, "type": "path", "description": "Repository root directory."},
+        {"name": "--skip-proposed", "required": False, "type": "flag", "description": "Skip Draft/Proposed/Not planned/RFC/Deprecated/Superseded docs."},
+        {"name": "--skip-section", "required": False, "type": "str", "description": "Repeatable case-insensitive heading name to skip."},
+        {"name": "--root-prefix", "required": False, "type": "str", "description": "Additional repo-relative directory prefix to recognize."},
+        {"name": "--json", "required": False, "type": "flag", "description": "Emit structured JSON report or error envelope."},
+        {"name": "--output", "required": False, "type": "path", "description": "Optional output file path (refuses symlinks and non-regular files)."},
+        {"name": "--describe", "required": False, "type": "flag", "description": "Print this JSON contract and exit 0."},
+    ],
+    "exit_codes": {"0": "No drift detected or --describe emitted.", "1": "Drift findings detected (or output truncated).", "2": "Invalid CLI arguments or unsafe/unreadable input."},
+    "json_output_schema": {
+        "report": {"ok": "bool", "files_scanned": "int", "files_skipped": "list[str]", "truncated": "bool", "findings": [{"doc": "str", "line": "int", "severity": "str", "category": "str", "target": "str", "detail": "str", "hint": "str"}], "totals": {"findings": "int", "by_category": "dict[str,int]"}},
+        "error": {"ok": False, "error": {"code": "unsafe_input", "message": "str", "hint": "str"}},
+    },
+}
+
+
+def _hint_for_unsafe_input(message: str) -> str:
+  low = message.lower()
+  if "symlink" in low:
+    return "Pass regular files/directories inside --repo-root with no symlink or junction components."
+  if "escapes" in low or "outside" in low:
+    return "Ensure all target and --output paths remain inside --repo-root (or intended output directory)."
+  if "non-regular" in low:
+    return "Ensure input and --output paths are regular files, not FIFOs, sockets, or devices."
+  if "byte limit" in low:
+    return "Split or shrink the document below the 10 MiB per-file limit."
+  if "utf-8" in low:
+    return "Re-save the file as valid UTF-8 text."
+  if "does not exist" in low:
+    return "Verify the target path exists relative to --repo-root."
+  if "cannot create output directory" in low or "cannot write" in low:
+    return "Pass a writable regular file path under an existing non-symlink directory for --output."
+  return "Run `python3 scripts/check_drift.py --describe` to inspect valid flags and limits."
+
+
 def build_parser() -> argparse.ArgumentParser:
   parser = argparse.ArgumentParser(description=__doc__)
+  parser.add_argument(
+      "--describe",
+      action=_DescribeAction,
+      help="Print machine-readable CLI schema as JSON and exit 0.",
+  )
   parser.add_argument(
       "targets",
       nargs="+",
@@ -853,7 +924,11 @@ def main(argv: Sequence[str] | None = None) -> int:
   if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
   parser = build_parser()
-  args = parser.parse_args(argv)
+  try:
+    args = parser.parse_args(argv)
+  except _DescribeRequested:
+    print(json.dumps(CLI_DESCRIPTOR, indent=2, ensure_ascii=False, allow_nan=False))
+    return 0
   try:
     report = scan_drift(
         args.repo_root,
@@ -873,6 +948,15 @@ def main(argv: Sequence[str] | None = None) -> int:
       sys.stdout.write(rendered)
     return 0 if report["ok"] else 1
   except UnsafeInputError as exc:
+    if args.json:
+      print(json.dumps({
+          "ok": False,
+          "error": {
+              "code": "unsafe_input",
+              "message": str(exc),
+              "hint": _hint_for_unsafe_input(str(exc)),
+          },
+      }, indent=2, ensure_ascii=False, allow_nan=False))
     print(f"Error: {exc}", file=sys.stderr)
     return 2
 

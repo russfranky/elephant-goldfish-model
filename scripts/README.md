@@ -17,8 +17,15 @@ calls, and are excluded from packaged runtime plugins.
 | [`check_drift.py`](check_drift.py) | Offline deterministic spec-to-code drift verifier (links, missing files, line ranges, symbols) | Python 3.10+ stdlib |
 
 All commands exit `0` on success and non-zero (`1` on validation, drift,
-threshold, or `eval_scenarios.py` argument errors; `2` on invalid `argparse`
-CLI arguments or unsafe/unreadable drift inputs) on error.
+threshold, packaging, or `eval_scenarios.py` argument errors; `2` on invalid
+`argparse` CLI arguments or unsafe/unreadable drift inputs) on error.
+
+The four agent-facing CLIs (`check_drift.py`, `eval_scenarios.py`,
+`validate_segment.py`, and `pack_plugin.py`) support `--describe` to emit a
+machine-readable JSON contract (flags, subcommands, exit codes, and JSON output
+schema) and return structured `--json` error envelopes
+(`{"ok": false, "error": {"code", "message", "hint"}}`) plus actionable `hint`
+fields on findings.
 
 ## Usage
 
@@ -27,12 +34,15 @@ CLI arguments or unsafe/unreadable drift inputs) on error.
 Build a reproducible runtime bundle for either supported archive target:
 
 ```sh
-python3 scripts/pack_plugin.py --target claude --output /tmp/egm-claude
-python3 scripts/pack_plugin.py --target openai --output /tmp/egm-openai
+python3 scripts/pack_plugin.py --target claude --output /tmp/egm-claude --json
+python3 scripts/pack_plugin.py --target openai --output /tmp/egm-openai --json
+python3 scripts/pack_plugin.py --describe
 ```
 
-Excludes tests, developer docs, `scripts/`, `site/`, and private `docs/users/*`
-segment folders (while bundling `docs/users/_template/*.md` and `docs/target_user.md`).
+Excludes tests, developer docs, `scripts/`, `site/`, root `llms.txt`, and
+private `docs/users/*` segment folders (while bundling
+`docs/users/_template/*.md` and `docs/target_user.md`). With `--json`, emits
+`ok`, `target`, `folder`, `archive`, `files`, `bytes`, and `sha256`.
 
 ### `prepare_release.py`
 
@@ -56,14 +66,15 @@ python3 scripts/validate_segment.py --allow-template docs/users/_template
 # Validate a private local segment pair (requires gitignored, untracked files)
 python3 scripts/validate_segment.py docs/users/<segment>
 
-# Structured JSON output (file names, line numbers, categories only)
+# Structured JSON output (file names, line numbers, categories, and static hints only)
 python3 scripts/validate_segment.py --json docs/users/<segment>
 ```
 
 Flags:
+- `--describe`: Print machine-readable JSON CLI contract and exit `0`.
 - `--allow-template`: Permit `<placeholder>` markers and skip contamination checks before the first `##` heading (for any directory); bypass git tracking/ignore checks only when the path ends in `docs/users/_template/`.
 - `--no-git-check`: Skip `git check-ignore` and tracking checks (useful in non-git fixtures).
-- `--json`: Emit machine-readable JSON findings without raw line content.
+- `--json`: Emit machine-readable JSON findings with static privacy-safe `hint` fields and without raw line content.
 
 ### `eval_scenarios.py`
 
@@ -87,13 +98,14 @@ python3 scripts/eval_scenarios.py grade \
 Each line in `responses.jsonl` must be a JSON object with `skill`,
 `scenario_id`, optional positive integer `trial` (default `1`), and either
 `response` (single-turn string) or `responses` (list matching turn count).
-`--max-regex-ms` flags unanchored lookahead scans (without `\A`, or `^` when
-multiline `(?m)` is off), nested-quantifier patterns, and bounds runtime across
-deterministic non-matching probes.
-`--per-skill-fail-under` checks each skill present in `--responses`.
-Pass `--repo-root <path>` to target another checkout, `--skill <name>` to
-filter, or `--json` for structured output (`pass@k`, `pass^k`, assertion partial
-credit, and per-skill rollups).
+`--describe` emits the JSON CLI contract. `--max-regex-ms` flags unanchored
+lookahead scans (without `\A`, or `^` when multiline `(?m)` is off),
+nested-quantifier patterns, and bounds runtime across deterministic
+non-matching probes. `--per-skill-fail-under` checks each skill present in
+`--responses`. Pass `--repo-root <path>` to target another checkout,
+`--skill <name>` to filter, or `--json` for structured output (`pass@k`,
+`pass^k`, assertion partial credit, per-skill rollups, and structured error
+envelopes on `ValueError`).
 
 ### `check_drift.py`
 
@@ -108,11 +120,12 @@ python3 scripts/check_drift.py docs/designs/ --skip-proposed --skip-section Defe
 ```
 
 Flags:
+- `--describe`: Print machine-readable JSON CLI contract and exit `0`.
 - `--repo-root PATH`: Repository root directory (default: repo containing `scripts/`).
 - `--skip-proposed`: Skip documents whose first 30 lines declare `Status:` as `Draft`, `Proposed`, `Proposal`, `Not planned`, `RFC`, `Deprecated`, or `Superseded`.
 - `--skip-section NAME`: Repeatable, case-insensitive heading name to skip (for example `Deferred`).
 - `--root-prefix DIR`: Additional top-level directory prefix to recognize in backticked paths.
-- `--json`: Emit structured JSON report (`ok`, `findings`, `files_scanned`, `files_skipped`, `truncated`, `totals`).
+- `--json`: Emit structured JSON report (`ok`, `findings` with `hint`, `files_scanned`, `files_skipped`, `truncated`, `totals`) or error envelope on unsafe input.
 - `--output PATH`: Optional output file path (refuses symlinks and non-regular files).
 
 Checks `Broken Relative Link`, `Missing File`, `Out-of-Bounds Line Range`, and

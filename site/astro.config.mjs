@@ -53,7 +53,35 @@ export default defineConfig({
       ] },
     ],
     plugins: [starlightLlmsTxt({
-      details: 'The default draft and review workflow targets software designs. For other documents, configure reviewers and standards with /egm-review-loop. Humans check the findings and approve changes.',
+      details: 'The default draft and review workflow targets software designs. For other documents, configure reviewers and standards with /egm-review-loop. Humans check the findings and approve changes. Append .md to any documentation route (for example /guide.md or /skills/egm-review.md) to fetch clean Markdown directly.',
+      customSets: [
+        {
+          label: 'Guide and setup',
+          description: 'Overview, installation, getting started, and the drafting and review workflow',
+          paths: ['guide', 'install', 'getting-started', 'workflow'],
+        },
+        {
+          label: 'Skills reference',
+          description: 'All eight EGM skills and when to run each one',
+          paths: ['skills', 'skills/**'],
+        },
+      ],
+      optionalLinks: [
+        { label: 'Guide (Markdown)', url: 'https://egm.dev/guide.md', description: 'Introduction and starting points' },
+        { label: 'Install (Markdown)', url: 'https://egm.dev/install.md', description: 'Host installation commands and limits' },
+        { label: 'Getting started (Markdown)', url: 'https://egm.dev/getting-started.md', description: 'First project walkthrough' },
+        { label: 'Drafting and review (Markdown)', url: 'https://egm.dev/workflow.md', description: 'Elephant, Goldfish, and human workflow roles' },
+        { label: 'Skills overview (Markdown)', url: 'https://egm.dev/skills.md', description: 'Index of all eight skills' },
+        { label: 'egm-bootstrap (Markdown)', url: 'https://egm.dev/skills/egm-bootstrap.md', description: 'Generate directory README contracts' },
+        { label: 'egm-brainstorm (Markdown)', url: 'https://egm.dev/skills/egm-brainstorm.md', description: 'Explore an idea into concepts_brief.md' },
+        { label: 'egm-draft (Markdown)', url: 'https://egm.dev/skills/egm-draft.md', description: 'Draft a design doc section by section' },
+        { label: 'egm-drift-report (Markdown)', url: 'https://egm.dev/skills/egm-drift-report.md', description: 'Audit docs against live source code' },
+        { label: 'egm-lite (Markdown)', url: 'https://egm.dev/skills/egm-lite.md', description: 'Fast-track small changes and bug fixes' },
+        { label: 'egm-resolve (Markdown)', url: 'https://egm.dev/skills/egm-resolve.md', description: 'Adjudicate review findings with human gates' },
+        { label: 'egm-review (Markdown)', url: 'https://egm.dev/skills/egm-review.md', description: 'Fixed five-stage software design review' },
+        { label: 'egm-review-loop (Markdown)', url: 'https://egm.dev/skills/egm-review-loop.md', description: 'Configurable multi-agent review loop' },
+        { label: 'Sitemap', url: 'https://egm.dev/sitemap-index.xml', description: 'XML sitemap for search crawlers' },
+      ],
     })],
   })],
 

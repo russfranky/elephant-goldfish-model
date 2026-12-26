@@ -96,4 +96,40 @@ for (const [oldPath, target] of redirects) {
 const full = await readFile(new URL('../dist/llms-full.txt', import.meta.url), 'utf8');
 assert.ok(full.includes('egm-review-loop'));
 assert.ok(full.includes('Getting started'));
-console.log('Documentation routes, Markdown exports, repository links, llms.txt and search index passed.');
+
+const homeHtml = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
+assert.ok(homeHtml.includes('rel="describedby" href="/llms.txt"'), 'home: describedby llms.txt');
+assert.ok(homeHtml.includes('type="text/markdown"'), 'home: alternate text/markdown');
+assert.ok(homeHtml.includes('<meta name="robots"'), 'home: robots meta');
+const ldMatch = homeHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+assert.ok(ldMatch, 'home: JSON-LD script present');
+const ld = JSON.parse(ldMatch[1]);
+assert.ok(Array.isArray(ld['@graph']), 'home: JSON-LD @graph array');
+const ids = new Set(ld['@graph'].map(node => node['@id']));
+for (const expectedId of ['https://egm.dev/#website', 'https://egm.dev/#webpage', 'https://egm.dev/#software']) {
+  assert.ok(ids.has(expectedId), `home: JSON-LD missing ${expectedId}`);
+}
+const webpageNode = ld['@graph'].find(node => node['@id'] === 'https://egm.dev/#webpage');
+assert.ok(webpageNode?.speakable?.cssSelector?.length >= 3, 'home: speakable selectors present');
+assert.ok(homeHtml.includes('<h1'), 'home: speakable h1 present');
+assert.ok(homeHtml.includes('class="lead"'), 'home: speakable .lead present');
+assert.ok(homeHtml.includes('example') && homeHtml.includes('class="explanation"'), 'home: speakable .example .explanation present');
+
+const llmsTxt = await readFile(new URL('../dist/llms.txt', import.meta.url), 'utf8');
+assert.ok(llmsTxt.includes('llms-small.txt'), 'llms.txt: llms-small.txt link');
+assert.ok(llmsTxt.includes('llms-full.txt'), 'llms.txt: llms-full.txt link');
+const customSetLinks = [...llmsTxt.matchAll(/https:\/\/egm\.dev\/(_llms-txt\/[^)\s]+\.txt)/g)].map(m => m[1]);
+assert.ok(customSetLinks.length >= 2, 'llms.txt: at least 2 custom set links');
+for (const rel of customSetLinks) {
+  await access(new URL(`../dist/${rel}`, import.meta.url));
+}
+for (const name of skillNames) {
+  assert.ok(llmsTxt.includes(`/skills/${name}.md`), `llms.txt: links /skills/${name}.md`);
+}
+
+const robotsTxt = await readFile(new URL('../dist/robots.txt', import.meta.url), 'utf8');
+for (const agent of ['OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot', 'ChatGPT-User', 'Claude-User', 'Perplexity-User', 'User-agent: *', 'Sitemap:']) {
+  assert.ok(robotsTxt.includes(agent), `robots.txt: missing ${agent}`);
+}
+
+console.log('Documentation routes, Markdown exports, repository links, llms.txt, robots.txt, JSON-LD and search index passed.');

@@ -1,0 +1,52 @@
+# Elephant-Goldfish Model (EGM)
+
+> Develop ideas with context and review documents with fresh eyes — an open-source plugin for AI coding assistants.
+
+This is the `russfranky/elephant-goldfish-model` edition extending upstream `google/elephant-goldfish-model` under Apache 2.0 (adding opt-in `target_user` review, offline segment validation, deterministic drift verification, scenario evaluation, and security hardening). Elephant drafts with project context; Goldfish reviewers audit artifacts from zero context; humans decide trade-offs.
+
+## Agent Orientation & Policies
+
+- [AGENTS.md](AGENTS.md): Repository map, offline verification commands, non-negotiable invariants, and contribution boundaries.
+- [README.md](README.md): Overview, host installation commands, quickstarts, and skill index.
+- [SECURITY.md](SECURITY.md): Runtime trust model, security/privacy boundaries, and vulnerability reporting.
+- [TESTING.md](TESTING.md): Offline verification matrix and developer testing playbook.
+- [docs/index.md](docs/index.md): Full documentation map and Elephant-Goldfish philosophy.
+- [docs/privacy.md](docs/privacy.md): Local data flow and private `docs/users/*` segment rules.
+
+## Setup & Guides
+
+- [docs/getting_started.md](docs/getting_started.md): Core workflow, project layout, and next-step guide.
+- [docs/harnesses.md](docs/harnesses.md): Supported hosts, delegation behavior, and verification limits.
+- [docs/claude.md](docs/claude.md): Claude Code setup and native subagent isolation.
+- [docs/codex.md](docs/codex.md): Codex CLI and ChatGPT/Codex desktop local packaging setup.
+- [docs/target_user.md](docs/target_user.md): Opt-in advisory Target User Goldfish setup and validation.
+- [docs/faq.md](docs/faq.md): Common questions about reviews, costs, and workflows.
+
+## Skills
+
+- [skills/egm-brainstorm/SKILL.md](skills/egm-brainstorm/SKILL.md): Explore an early idea and produce `concepts_brief.md`.
+- [skills/egm-draft/SKILL.md](skills/egm-draft/SKILL.md): Turn an aligned brief or notes into a design document section by section.
+- [skills/egm-review/SKILL.md](skills/egm-review/SKILL.md): Run the fixed five-stage Goldfish review protocol on a software design doc.
+- [skills/egm-resolve/SKILL.md](skills/egm-resolve/SKILL.md): Adjudicate Goldfish and advisory `egm-target-user` findings with human gates.
+- [skills/egm-review-loop/SKILL.md](skills/egm-review-loop/SKILL.md): Run a configurable multi-agent review loop for docs, plans, or opt-in `target_user`.
+- [skills/egm-lite/SKILL.md](skills/egm-lite/SKILL.md): Fast-track small iterations, spec revisions, refactors, and bug fixes.
+- [skills/egm-bootstrap/SKILL.md](skills/egm-bootstrap/SKILL.md): Generate or refresh directory `README.md` contracts across a codebase subtree.
+- [skills/egm-drift-report/SKILL.md](skills/egm-drift-report/SKILL.md): Audit design docs or READMEs against live source code for drift.
+- [openai/skills/egm-in-chat/SKILL.md](openai/skills/egm-in-chat/SKILL.md): Conversation-only EGM workflow for ChatGPT web and desktop (no shell required).
+
+## Runtime Standards & Personas
+
+- [resources/README.md](resources/README.md): Index of authoritative execution instructions and document standards.
+- [resources/execution_instructions.md](resources/execution_instructions.md): Core runtime execution and untrusted-content boundary rules.
+- [agents/synthesizer.md](agents/synthesizer.md): Synthesizes multi-reviewer findings while preserving minority evidence and advisory labels.
+- [agents/target_user.md](agents/target_user.md): Opt-in advisory persona walking user surfaces from a modeled segment.
+- [agents/bootstrap_orchestrator.md](agents/bootstrap_orchestrator.md): Coordinates documentation-only subtree README generation.
+- Default reviewers: [zoom_out](agents/zoom_out.md), [comprehension](agents/comprehension.md), [design_critic](agents/design_critic.md), [codebase_details](agents/codebase_details.md), [implementation_readiness](agents/implementation_readiness.md), [inventive_catalyst](agents/inventive_catalyst.md), [structural](agents/structural.md), [style](agents/style.md).
+
+## Offline Developer CLIs
+
+- [scripts/README.md](scripts/README.md): CLI reference, `--describe` discovery, `--json` envelopes, and shared security invariants.
+- [scripts/check_drift.py](scripts/check_drift.py): Stdlib-only spec-to-code drift verifier (`--describe`, `--json`, exit `0`/`1`/`2`).
+- [scripts/eval_scenarios.py](scripts/eval_scenarios.py): Offline scenario `audit`, `export`, and `grade` runner with ReDoS checks (`--describe`, `--json`).
+- [scripts/validate_segment.py](scripts/validate_segment.py): Privacy-safe `SOUL.md`/`MEMORY.md` validator (`--describe`, `--json`).
+- [scripts/pack_plugin.py](scripts/pack_plugin.py): Reproducible Claude and OpenAI plugin ZIP builder (`--describe`, `--json`).

@@ -4,9 +4,10 @@ license: Apache-2.0
 disable-model-invocation: true
 description: >-
   Runs drift detection on all design documents to check for document and
-  code consistency. Produces an actionable report with differences. Use when the
-  user asks to detect drift or check for consistency across all design documents
-  or READMEs in a directory.
+  code consistency. Produces an actionable report with differences. Use when
+  auditing design documents or READMEs against live source code to produce a
+  dated drift report. Don't use to generate initial READMEs from scratch (use
+  egm-bootstrap) or edit source code directly.
 metadata:
   logo: assets/icon.svg
 ---

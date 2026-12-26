@@ -2,7 +2,11 @@
 name: egm-bootstrap
 license: Apache-2.0
 disable-model-invocation: true
-description: Bootstrap directory README.md files across a repository subtree.
+description: >-
+  Bootstrap or refresh documentation-only directory README.md contracts across
+  a repository subtree. Use when bootstrapping or refreshing directory README.md
+  contracts across a codebase subtree. Don't use to audit drift against
+  existing design docs (use egm-drift-report) or modify functional source code.
 metadata:
   logo: assets/icon.svg
 ---

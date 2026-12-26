@@ -7,7 +7,9 @@ description: >-
   Goldfish Model (EGM). Helps turn half-baked concepts into structured
   hypotheses via clarifying questions, review, and iterative refinement.
   Produces an RFC summary for human review or more detailed design with
-  egm-draft.
+  egm-draft. Use when exploring an early or ambiguous idea to produce
+  concepts_brief.md. Don't use for small bug fixes or refactors (use egm-lite)
+  or reviewing an already-written document (use egm-review or egm-review-loop).
 metadata:
   logo: assets/icon.svg
 ---

@@ -8,6 +8,51 @@ When filing through the CLI or API, use the matching
 [issue template](.github/ISSUE_TEMPLATE), explicitly set its native issue
 type, and read back the title, type, and body after creation.
 
+## Repository Map
+
+| Path | Purpose | Bundled in Plugin |
+| :--- | :--- | :--- |
+| `skills/` | 8 core workflow skills (`SKILL.md`, `openai.yaml`, icons, references) | Yes |
+| `openai/skills/` | ChatGPT web/desktop `egm-in-chat` skill | OpenAI ZIP only |
+| `agents/` | 11 personas (8 default reviewers, `synthesizer`, `bootstrap_orchestrator`, opt-in `target_user`) | Yes |
+| `resources/` | Canonical execution rules and document review standards | Yes |
+| `scripts/` | Offline CLIs (`check_drift.py`, `eval_scenarios.py`, `validate_segment.py`, `pack_plugin.py`, `prepare_release.py`) | No |
+| `adapters/` | Experimental host adapters (OpenCode V1 installer) | No |
+| `docs/` | User/harness guides, design docs (`docs/designs/`), site pages (`docs/site/`), segment template (`docs/users/_template/`) | Selected guides only |
+| `site/` | Astro/Starlight docs website (`egm.dev`), `.md` exports, and `llms.txt` generation | No |
+| `tests/` | Offline unit tests (`tests/unit/`) and trace/integration probes (`tests/integration/`) | No |
+
+## Verification Commands
+
+Run offline (Python 3.10+, Node 22+; prefix Python commands with `PYTHONPATH=/usr/lib/python3/dist-packages` if `PyYAML` is installed as a system package):
+
+```sh
+pytest tests/unit
+ruff check .
+python3 scripts/eval_scenarios.py audit --min-negative-per-skill 2 --max-regex-ms 50
+python3 scripts/validate_segment.py --allow-template docs/users/_template
+python3 scripts/check_drift.py docs/designs/ --skip-proposed --skip-section Deferred
+python3 scripts/pack_plugin.py --target claude --output /tmp/egm-claude --json
+python3 scripts/pack_plugin.py --target openai --output /tmp/egm-openai --json
+```
+
+For `site/` changes (run from `site/`):
+
+```sh
+npm test && npm run check && npm run build && npm run check:docs
+```
+
+## Non-Negotiable Invariants
+
+* **Skill body limit**: Keep every `skills/*/SKILL.md` body `<= 24,000` UTF-8 bytes (`skills/egm-lite/SKILL.md` is at `23,991` bytes; do not expand it).
+* **Opt-in `target_user`**: Keep `target_user` advisory-only and excluded from default Stages 5–9, `REVIEWERS`, and host agent folders.
+* **Bundle link boundary**: Never link bundled files (`skills/`, `agents/`, `resources/`, `docs/*.md`, `README.md`) to unbundled paths (`scripts/`, `SECURITY.md`, `TESTING.md`) with relative Markdown links — use backticks or full GitHub URLs (`tests/unit/test_packaging.py`).
+* **Single-line tables**: Keep every Markdown table row on one line (`tests/unit/test_markdown_tables.py`).
+* **Private segments**: Never commit `docs/users/*` segments; only `docs/users/_template/` belongs in git.
+* **Manifest sync**: Keep `plugin.json` and compatibility manifests aligned (`tests/unit/test_harnesses.py`), and omit `$schema` from `plugin.json` (breaks `omp`).
+* **Agent-native CLIs**: Keep `scripts/{check_drift,eval_scenarios,validate_segment,pack_plugin}.py` supporting `--describe` and structured `--json` output/error envelopes.
+* **Zero secrets & clean diffs**: Never print tokens or credentials, and preserve `LICENSE` and existing `Copyright 2026 Google LLC` headers.
+
 ## Contribution Boundaries
 
 * **Google CLA**: Before opening a pull request, ask the human contributor to

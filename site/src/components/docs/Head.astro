@@ -9,5 +9,8 @@ const isDocument = Astro.locals.starlightRoute.entry.id !== '404';
 <Analytics pageTitle={Astro.locals.starlightRoute.entry.data.title} />
 <Font cssVariable="--font-display" preload />
 <Font cssVariable="--font-mono" />
+{isDocument && <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />}
 {isDocument && <link rel="alternate" type="text/markdown" href={`${path}.md`} />}
+<link rel="alternate" type="text/markdown" title="LLMs index" href="/llms.txt" />
+<link rel="alternate" type="text/markdown" title="Complete documentation (Markdown)" href="/llms-full.txt" />
 <link rel="describedby" href="/llms.txt" />

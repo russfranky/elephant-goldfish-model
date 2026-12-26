@@ -1,3 +1,40 @@
+# Elephant-Goldfish Model (https://egm.dev)
+# Machine-readable docs index: https://egm.dev/llms.txt
+# Complete Markdown documentation: https://egm.dev/llms-full.txt
+
+# Search Discovery Crawlers
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: meta-webindexer
+Allow: /
+
+# User-Triggered Retrieval & Link Previews
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+# Default Policy
 User-agent: *
 Allow: /
 

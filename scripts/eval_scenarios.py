@@ -1089,8 +1089,81 @@ def _format_grade_text(
   return "\n".join(lines)
 
 
+class _DescribeRequested(Exception):
+  """Raised by --describe to emit the machine-readable CLI contract."""
+
+
+class _DescribeAction(argparse.Action):
+  def __init__(self, option_strings, dest, help=None):
+    super().__init__(option_strings=option_strings, dest=dest, nargs=0, help=help)
+
+  def __call__(self, parser, namespace, values, option_string=None):
+    raise _DescribeRequested()
+
+
+CLI_DESCRIPTOR: dict[str, object] = {
+    "tool": "eval_scenarios.py",
+    "schema_version": "1.0",
+    "description": __doc__.strip().splitlines()[0] if __doc__ else "",
+    "usage": "python3 scripts/eval_scenarios.py [--repo-root PATH] {audit,export,grade} [flags]",
+    "subcommands": {
+        "audit": "Validate scenario YAML schemas, regex safety, rule paths, and negative-assertion floor.",
+        "export": "Export validated scenarios as UTF-8 JSONL.",
+        "grade": "Deterministically score recorded JSONL responses (pass@k, pass^k, partial credit).",
+    },
+    "flags": [
+        {"name": "--describe", "required": False, "type": "flag", "description": "Print this JSON contract and exit 0."},
+        {"name": "--repo-root", "required": False, "type": "path", "description": "Repository root containing skills/ and openai/skills/."},
+        {"name": "--skill", "required": False, "type": "str", "description": "Filter to one skill name."},
+        {"name": "--min-negative-per-skill", "required": False, "type": "int", "description": "Minimum negative assertions per skill (audit)."},
+        {"name": "--max-regex-ms", "required": False, "type": "float", "description": "Max probe latency (ms) and ReDoS static check (audit)."},
+        {"name": "--responses", "required": True, "type": "path", "description": "Input JSONL responses file (grade)."},
+        {"name": "--fail-under", "required": False, "type": "float", "description": "Minimum overall trial pass percentage 0-100 (grade)."},
+        {"name": "--per-skill-fail-under", "required": False, "type": "float", "description": "Minimum per-skill trial pass percentage 0-100 (grade)."},
+        {"name": "--output", "required": False, "type": "path", "description": "Output JSONL path (export, refuses symlinks)."},
+        {"name": "--json", "required": False, "type": "flag", "description": "Emit JSON output or error envelope (audit, grade)."},
+    ],
+    "exit_codes": {"0": "Audit passed, export succeeded, grade met thresholds, or --describe emitted.", "1": "Validation failure, threshold miss, or invalid argument value.", "2": "Invalid argparse CLI syntax."},
+    "json_output_schema": {
+        "audit": {"ok": "bool", "skills": "list[dict]", "totals": "dict", "errors": "list[str]"},
+        "grade": {"trials_total": "int", "trials_passed": "int", "trial_pass_rate": "float", "mean_pass_at_k": "float", "mean_pass_pow_k": "float", "skills": "list[dict]", "trials": "list[dict]"},
+        "error": {"ok": False, "error": {"code": "invalid_input", "message": "str", "hint": "str"}},
+    },
+}
+
+
+def _hint_for_value_error(message: str) -> str:
+  low = message.lower()
+  if "--max-regex-ms" in low:
+    return "Pass a finite positive number (for example --max-regex-ms 50)."
+  if "--fail-under" in low or "--per-skill-fail-under" in low:
+    return "Pass a finite percentage between 0 and 100."
+  if "--min-negative-per-skill" in low:
+    return "Pass a non-negative integer (for example --min-negative-per-skill 2)."
+  if "no jsonl records" in low:
+    return "Provide at least one JSON object line in --responses matching the export schema."
+  if "unknown scenario" in low:
+    return "Run `eval_scenarios.py export` and match both `skill` and `scenario_id`."
+  if "turn response" in low:
+    return "Provide a `responses` list with length matching the scenario turn count."
+  if "duplicate trial" in low:
+    return "Give each repeated trial for the same (skill, scenario_id) a unique positive integer `trial`."
+  if "symlink" in low:
+    return "Replace the symlink with a regular file inside a trusted path."
+  if "byte limit" in low:
+    return "Split or trim the input file below the 10 MiB limit."
+  if "non-standard json constant" in low:
+    return "Replace NaN, Infinity, or -Infinity with standard JSON values."
+  return "Run `python3 scripts/eval_scenarios.py --describe` to inspect valid flags and schemas."
+
+
 def build_parser() -> argparse.ArgumentParser:
   parser = argparse.ArgumentParser(description=__doc__)
+  parser.add_argument(
+      "--describe",
+      action=_DescribeAction,
+      help="Print machine-readable CLI schema as JSON and exit 0.",
+  )
   parser.add_argument(
       "--repo-root",
       type=Path,
@@ -1162,7 +1235,11 @@ def main(argv: Sequence[str] | None = None) -> int:
   if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
   parser = build_parser()
-  args = parser.parse_args(argv)
+  try:
+    args = parser.parse_args(argv)
+  except _DescribeRequested:
+    print(json.dumps(CLI_DESCRIPTOR, indent=2, ensure_ascii=False, allow_nan=False))
+    return 0
   repo_root = args.repo_root
 
   try:
@@ -1236,6 +1313,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
       return 0 if (overall_ok and per_skill_ok) else 1
   except ValueError as exc:
+    if getattr(args, "json", False):
+      print(json.dumps({
+          "ok": False,
+          "error": {
+              "code": "invalid_input",
+              "message": str(exc),
+              "hint": _hint_for_value_error(str(exc)),
+          },
+      }, indent=2, ensure_ascii=False, allow_nan=False))
     print(f"Error: {exc}", file=sys.stderr)
     return 1
 
