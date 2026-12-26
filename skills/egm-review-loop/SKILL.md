@@ -137,7 +137,12 @@ file` mode is specified, confirm full-file line bounds).
         against its designated standard in `resources/document_standards/`,
         supplying `GoldfishContext`.
     *   Each reviewer produces findings with severity (🔴 Blocker, 🟡 Major, 🟢
-        Nit), line numbers, discrepancy descriptions, and rationales.
+        Nit), line numbers, discrepancy descriptions, and rationales. Instruct
+        each reviewer to self-falsify candidate Blockers and Majors against the
+        full target document and `GoldfishContext` before reporting them. The
+        opt-in `target_user` reviewer uses advisory severities only
+        (`Advisory Major`, `Advisory Nit`, or `VALIDATE`; max 5 `Advisory Major`,
+        never `Blocker`).
 2.  **Consolidate Findings**: Collect all findings across reviewers into a single
     flat `FindingsList`. Give each finding a stable id
     (`<reviewer>-<round>-<n>`) and record its reviewer, severity, and affected
@@ -172,9 +177,12 @@ is rare even when the document improves. Use these rules instead:
     reviewer raises the same issue at the same scope, the fix failed or a
     later edit reintroduced the issue. Re-open the finding.
 *   **Clean round**: A round is clean when no reviewer raises a Blocker or
-    Major finding that is not settled. Nits do not block. A reviewer recorded
-    as not run makes the round not clean. Decide this from the review results,
-    before you apply the fixes of that round.
+    Major finding that is not settled. Nits do not block. Findings from the
+    opt-in `target_user` reviewer (`Advisory Major`, `Advisory Nit`, and
+    `VALIDATE`) are advisory-only and never make a round unclean or block
+    convergence. A reviewer recorded as not run makes the round not clean.
+    Decide this from the review results, before you apply the fixes of that
+    round.
 *   **Converged**: Two consecutive clean rounds. One clean round is not enough,
     because the next fresh reviewer can find a different gap in the same text.
 *   **Cap**: 5 rounds.

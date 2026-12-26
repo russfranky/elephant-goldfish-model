@@ -47,9 +47,19 @@ Fill guidance:
 
 Privacy and gitignore:
 
-- Real pairs stay out of git. `.gitignore` covers `docs/users/*/SOUL.md` and `MEMORY.md` except `_template`.
+- Real pairs stay out of git. `.gitignore` ignores everything under `docs/users/*` except `docs/users/_template/`.
 - Never upload raw pairs.
 - Reports use the segment label only.
+
+## Validate a segment pair
+
+Run the offline validator before invoking `target_user` (it reports only file names, line numbers, and categories, never raw user quotes):
+
+```sh
+python3 scripts/validate_segment.py docs/users/<segment>
+```
+
+It checks required `SOUL.md` and `MEMORY.md` sections, unfilled `<placeholder>` markers, team-rationale or prior-review contamination in `MEMORY.md`, and that the segment files are gitignored and untracked.
 
 ## Run a review
 
@@ -113,6 +123,7 @@ Elephant answers each finding: accept, reject with reason, or promote to VALIDAT
 
 - Advisory only. Severity is capped at Advisory Major, Advisory Nit, or VALIDATE. Never Blocker. Never gates a merge.
 - Max 5 Advisory Major findings per session.
+- Known synthetic-user failure modes: LLM personas show memory-context acquiescence/sycophancy bias (agreeing too readily when given user context), variance collapse (flattening disagreement), and sign-flipping relative to real human studies. Treat every finding as a hypothesis to test, not a population percentage or conversion forecast. Every `VALIDATE` finding must state a concrete, falsifiable real-user validation question or observable behavioral test.
 - Evidence is honest but limited. Two pre-registered runs, same model in all arms, blind judged, rubric written before outputs were read. The segment was a developer using an AI coding assistant to write specs.
 - Four unique Target findings were human-confirmed real across two surfaces, passing a cumulative 3-finding gate set before the runs.
 - Noise caveat: per-run increment over noise is unproven. Target unique findings equaled the no-persona noise arm in both runs.
@@ -128,4 +139,4 @@ Elephant answers each finding: accept, reject with reason, or promote to VALIDAT
 
 - Design doc: [designs/target_user_goldfish.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/target_user_goldfish.md)
 - Persona: [agents/target_user.md](../agents/target_user.md)
-- Templates: [users/_template/SOUL.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/users/_template/SOUL.md) and [users/_template/MEMORY.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/users/_template/MEMORY.md)
+- Templates: [users/_template/SOUL.md](users/_template/SOUL.md) and [users/_template/MEMORY.md](users/_template/MEMORY.md)

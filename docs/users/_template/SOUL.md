@@ -29,6 +29,15 @@ Note: copy this file per segment to docs/users/<segment>/SOUL.md. Keep real copi
 ## Boundaries
 <hard refusals: asks this segment will not complete regardless of proof>
 
+## Observable core task
+<single concrete task evaluated on the user-facing surface>
+
+## Population and representativeness limits
+<who this segment excludes; known dialect, cultural, device, or context blind spots>
+
+## Calibration status
+<Uncalibrated Proto | Calibrated against N real users/sessions (date, method)>
+
 ## Provenance
 - Tier: Derived | Proto
 - Sources: <interviews, reviews, support logs; none for Proto>

@@ -57,12 +57,20 @@ def install(destination: Path) -> Path:
         raise
 
 
+def _ignore_private_users(directory: str, names: list[str]) -> set[str]:
+    """Exclude private docs/users/<segment>/ data, keeping only _template/."""
+    if Path(directory).resolve() == (ROOT / "docs" / "users").resolve():
+        return {entry for entry in names if entry != "_template"}
+    return set()
+
+
 def _populate(destination: Path) -> Path:
     """Write the bundle, skill links, and configuration into a new destination."""
     bundle = destination / "bundle"
     bundle.mkdir()
     for directory in ("skills", "agents", "resources", "docs"):
-        shutil.copytree(ROOT / directory, bundle / directory)
+        ignore = _ignore_private_users if directory == "docs" else None
+        shutil.copytree(ROOT / directory, bundle / directory, ignore=ignore)
     for filename in ("plugin.json", "LICENSE", "README.md", "TESTING.md"):
         shutil.copy2(ROOT / filename, bundle / filename)
 

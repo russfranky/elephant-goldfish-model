@@ -1,4 +1,4 @@
-import { relative, resolve } from 'node:path';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { statSync } from 'node:fs';
 
 // Astro relocates this module during prerendering. npm runs from site/.
@@ -12,7 +12,7 @@ export function repositoryLink(url, file, image = false) {
   const path = decodeURIComponent(target.pathname.replace('/google/elephant-goldfish-model/blob/main/', ''));
   const local = resolve(root, path);
   const boundary = relative(root, local);
-  if (boundary.startsWith('..') || target.origin !== 'https://github.com' || !target.pathname.startsWith('/google/elephant-goldfish-model/blob/main/')) {
+  if (boundary === '..' || boundary.startsWith('../') || boundary.startsWith('..\\') || isAbsolute(boundary) || target.origin !== 'https://github.com' || !target.pathname.startsWith('/google/elephant-goldfish-model/blob/main/')) {
     throw new Error(`Repository reference escapes the repository: ${url} in ${file}`);
   }
   const directory = statSync(local).isDirectory();

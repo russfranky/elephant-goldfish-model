@@ -84,6 +84,13 @@ Apply these rules:
 *   You wrote the document under review. A wish to contest is not evidence
     that the reviewer is wrong.
 
+**Target User Advisory Findings (`egm-target-user`)**:
+*   For findings from `egm-target-user` (`Advisory Major`, `Advisory Nit`, or
+    `VALIDATE`), answer each with `accept`, `reject with reason`, or
+    `promote to VALIDATE` (stating a concrete, falsifiable real-user validation
+    question or observable behavioral test).
+*   Never escalate an advisory finding from `egm-target-user` to `Blocker`.
+
 ### Step 3: Report Fixes
 
 Construct the final report and save it named

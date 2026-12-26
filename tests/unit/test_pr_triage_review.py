@@ -1131,3 +1131,32 @@ def test_repo_inventory_and_false_positive_filter_prevent_pr_410_regressions(
       parity_checked_deterministically=True,
   )
   assert len(kept) == 2
+
+
+def test_write_github_output_sanitizes_newlines_and_rejects_bad_keys(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  out_file = tmp_path / "github_output"
+  monkeypatch.setenv("GITHUB_OUTPUT", str(out_file))
+  review_pr._write_github_output({
+      "reason": "OK\nINJECTED=1\r\nNEXT=2",
+      "action": "skip",
+  })
+  content = out_file.read_text(encoding="utf-8")
+  lines = content.splitlines()
+  assert lines == ["reason=OK INJECTED=1 NEXT=2", "action=skip"]
+
+  with pytest.raises(ValueError, match="Invalid GITHUB_OUTPUT key"):
+    review_pr._write_github_output({"bad=key\nname": "value"})
+
+
+def test_parse_config_stdlib_unquotes_scalar_values() -> None:
+  raw = (
+      "code_review:\n"
+      "  max_review_comments: \"8\"\n"
+      "  pull_request_opened:\n"
+      "    include_drafts: 'true'\n"
+  )
+  cfg = review_pr._parse_config_stdlib(raw)
+  assert cfg.max_review_comments == 8
+  assert cfg.include_drafts is True

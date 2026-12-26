@@ -80,8 +80,10 @@ def test_relative_markdown_links_resolve_on_disk(
   for md_file in markdown_files:
     content = md_file.read_text(encoding="utf-8", errors="ignore")
 
-    # Strip code blocks and inline backtick spans to avoid matching examples
+    # Strip code blocks and inline backtick spans to avoid matching examples.
+    # Unwrap inline-code link labels first so [`file`](path) is still checked.
     clean_content = re.sub(r"```[\s\S]*?```", "", content)
+    clean_content = re.sub(r"\[`([^`\]]+)`\]\(", r"[\1](", clean_content)
     clean_content = re.sub(r"`[^`]*`", "", clean_content)
     headers = extract_headers(clean_content)
 
@@ -155,4 +157,18 @@ def test_cross_file_anchor_must_match_a_heading(tmp_path: pathlib.Path) -> None:
 
   source.write_text("[x](b.md#missing-heading)\n", encoding="utf-8")
   with pytest.raises(AssertionError, match="Broken anchor"):
+    test_relative_markdown_links_resolve_on_disk(tmp_path)
+
+
+def test_backticked_link_labels_are_checked(tmp_path: pathlib.Path) -> None:
+  """Verifies [`label`](path) is checked while `[ignored](missing.md)` is skipped."""
+  (tmp_path / "present.md").write_text("# Present\n", encoding="utf-8")
+  source = tmp_path / "a.md"
+  source.write_text(
+      "[`present`](present.md)\n`[ignored](missing.md)`\n", encoding="utf-8"
+  )
+  test_relative_markdown_links_resolve_on_disk(tmp_path)
+
+  source.write_text("[`missing`](missing.md)\n", encoding="utf-8")
+  with pytest.raises(AssertionError, match="Broken relative link"):
     test_relative_markdown_links_resolve_on_disk(tmp_path)

@@ -169,6 +169,8 @@ DEFAULT_CLAUDE_BUNDLE_GLOBS: tuple[str, ...] = (
     "docs/faq.md",
     "docs/privacy.md",
     "docs/releases.md",
+    "docs/target_user.md",
+    "docs/users/_template/*.md",
     "assets/*.svg",
     "assets/*.png",
     "docs/assets/*.svg",
@@ -268,12 +270,13 @@ def _parse_config_stdlib(raw_yaml: str) -> RepoReviewConfig:
         continue
       in_ignore = False
     if stripped.startswith("max_review_comments:"):
+      raw_val = stripped.split(":", 1)[1].strip().strip("\"'")
       try:
-        max_comments = max(1, int(stripped.split(":", 1)[1].strip()))
+        max_comments = max(1, int(raw_val))
       except ValueError:
         pass
     elif stripped.startswith("include_drafts:"):
-      val = stripped.split(":", 1)[1].strip().lower()
+      val = stripped.split(":", 1)[1].strip().strip("\"'").lower()
       include_drafts = val == "true"
 
   return RepoReviewConfig(
@@ -1730,7 +1733,10 @@ def _write_github_output(outputs: Mapping[str, str]) -> None:
     return
   with pathlib.Path(output_path).open("a", encoding="utf-8") as handle:
     for key, value in outputs.items():
-      handle.write(f"{key}={value}\n")
+      if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", key):
+        raise ValueError(f"Invalid GITHUB_OUTPUT key: {key!r}")
+      clean_value = re.sub(r"[\r\n]+", " ", str(value)).strip()
+      handle.write(f"{key}={clean_value}\n")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
