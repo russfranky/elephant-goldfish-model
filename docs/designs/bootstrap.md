@@ -57,7 +57,7 @@ its execution model based on the size of the target codebase:
     parallel instances of the orchestrator agent itself (using the framework's
     `self` subagent type) as Sub-Orchestrators (one per sub-tree).
     *   **Adaptive Depth Partitioning**: To prevent parallelization bottlenecks
-        in repositories with a single nested source tree (e.g. `src/` or
+        in repositories with a single nested source tree (e.g. `src/` or <!-- egm-drift:ignore -->
         `java/`), the Root Orchestrator partitions using adaptive depth,
         descending levels of the discovery map until it splits the directories
         into balanced subtree branches.
@@ -114,7 +114,7 @@ its execution model based on the size of the target codebase:
 
 #### CUJ 1: Bootstrap, Correct, Format, and Verify READMEs for a Directory Tree
 
-*   **Given**: A source directory tree (e.g., `src/` or `pkg/`) where
+*   **Given**: A source directory tree (e.g., `src/` or `pkg/`) where <!-- egm-drift:ignore -->
     subdirectories either lack a `README.md` file or contain incomplete legacy
     READMEs.
 *   **When**: The user runs the `egm-bootstrap` skill via the slash

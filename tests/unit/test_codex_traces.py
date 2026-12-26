@@ -158,3 +158,49 @@ def test_relative_reads_resolve_file_uri_working_directory(
     }]
 
     assert successful_reads(trace) == {guide.resolve()}
+
+
+def test_trace_helpers_ignore_null_payload_and_non_dict_entries(tmp_path: Path) -> None:
+    mod = runpy.run_path(str(ROOT / "tests/integration/test_codex.py"))
+    malformed = [
+        None,
+        "bad-entry",
+        {"type": "event_msg", "payload": None},
+        {"type": "event_msg", "payload": {"type": "item_completed", "item": None}},
+        {"type": "event_msg", "payload": {"type": "item_completed", "item": {
+            "type": "CommandExecution", "status": "completed", "exit_code": 0,
+            "cwd": tmp_path.as_uri(), "parsed_cmd": ["not-a-dict", {"type": "read", "path": 123}],
+            "aggregated_output": "ok",
+        }}},
+        {"type": "response_item", "payload": None},
+    ]
+    assert mod["successful_reads"](malformed) == set()
+    with pytest.raises(AssertionError, match="No native SubAgentActivity"):
+        mod["child_traces"](malformed)
+    with pytest.raises(AssertionError, match="No native spawn tool"):
+        mod["assert_isolated_spawns"](malformed)
+
+
+def test_successful_reads_bounds_head_read_for_large_files(tmp_path: Path) -> None:
+    successful_reads = runpy.run_path(
+        str(ROOT / "tests/integration/test_codex.py")
+    )["successful_reads"]
+    big_file = tmp_path / "large.md"
+    prefix = "# Large doc header\n" + "header data " * 20
+    big_file.write_text(prefix + ("x" * (1_100_000)), encoding="utf-8")
+    trace = [{
+        "type": "event_msg",
+        "payload": {
+            "type": "item_completed",
+            "item": {
+                "type": "CommandExecution",
+                "status": "completed",
+                "exit_code": 0,
+                "cwd": tmp_path.as_uri(),
+                "parsed_cmd": [{"type": "unknown", "cmd": f"cat {shlex.quote(str(big_file))}"}],
+                "aggregated_output": prefix,
+            },
+        },
+    }]
+    assert successful_reads(trace) == {big_file.resolve()}
+

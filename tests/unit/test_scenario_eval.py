@@ -919,3 +919,106 @@ def test_grade_per_skill_rollup_and_threshold_gate(
   assert demo_rollup["assertion_pass_rate"] == pytest.approx(9 / 10)
 
 
+def test_audit_enforces_max_regex_ms_and_rejects_unanchored_lookaheads(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+  for bad_val in (0, -5, float("nan"), float("inf"), True):
+    with pytest.raises(ValueError, match="finite positive number"):
+      eval_scenarios.audit_scenarios(ROOT, max_regex_ms=bad_val)
+
+  for bad_cli in ("0", "-1", "nan", "inf"):
+    assert (
+        eval_scenarios.main([
+            "--repo-root",
+            str(ROOT),
+            "audit",
+            "--max-regex-ms",
+            bad_cli,
+        ])
+        == 1
+    )
+    assert "--max-regex-ms" in capsys.readouterr().err
+
+  repo = tmp_path / "repo"
+  skill_dir = repo / "skills" / "redos-skill"
+  skill_dir.mkdir(parents=True)
+  (skill_dir / "SKILL.md").write_text("# Redos skill\n", encoding="utf-8")
+  (skill_dir / "test_scenarios.yaml").write_text(
+      """skill: redos-skill
+scenarios:
+  - scenario_id: bad_lookahead
+    eval_type: deterministic
+    system_prompt:
+      skill_file: skills/redos-skill/SKILL.md
+    turns:
+      - user_input: test
+        assertions:
+          - type: required_pattern
+            pattern: "(?is)(?=.*alpha)(?=.*beta)"
+            message: Must mention alpha and beta.
+          - type: not_contains
+            pattern: "bad"
+            message: Must not contain bad.
+""",
+      encoding="utf-8",
+  )
+  rep = eval_scenarios.audit_scenarios(repo, max_regex_ms=50.0)
+  assert rep["ok"] is False
+  errs = rep["skills"][0]["errors"]
+  assert any("unanchored lookahead" in e for e in errs)
+
+  # Deterministically verify the runtime budget check on an anchored regex.
+  anchored_repo = tmp_path / "anchored_repo"
+  anchored_dir = anchored_repo / "skills" / "slow-skill"
+  anchored_dir.mkdir(parents=True)
+  (anchored_dir / "SKILL.md").write_text("# Slow skill\n", encoding="utf-8")
+  (anchored_dir / "test_scenarios.yaml").write_text(
+      """skill: slow-skill
+scenarios:
+  - scenario_id: anchored_slow
+    eval_type: deterministic
+    system_prompt:
+      skill_file: skills/slow-skill/SKILL.md
+    turns:
+      - user_input: test
+        assertions:
+          - type: required_pattern
+            pattern: "\\\\Aalpha"
+            message: Must start with alpha.
+          - type: not_contains
+            pattern: "bad"
+            message: Must not contain bad.
+""",
+      encoding="utf-8",
+  )
+  ticks = iter([0.0, 0.060] + [0.0] * 20)
+  monkeypatch.setattr(eval_scenarios.time, "perf_counter", lambda: next(ticks, 0.0))
+  slow_rep = eval_scenarios.audit_scenarios(anchored_repo, max_regex_ms=50.0)
+  assert slow_rep["ok"] is False
+  slow_errs = slow_rep["skills"][0]["errors"]
+  assert any("exceeded 50.0ms budget" in e for e in slow_errs)
+  assert slow_rep["totals"]["worst_regex_ms"] >= 59.0
+  monkeypatch.undo()
+
+  assert (
+      eval_scenarios.main([
+          "--repo-root",
+          str(ROOT),
+          "audit",
+          "--min-negative-per-skill",
+          "2",
+          "--max-regex-ms",
+          "50",
+          "--json",
+      ])
+      == 0
+  )
+  real_rep = json.loads(capsys.readouterr().out)
+  assert real_rep["ok"] is True
+  assert real_rep["totals"]["max_regex_ms"] == 50.0
+  assert real_rep["totals"]["worst_regex_ms"] < 50.0
+
+
+

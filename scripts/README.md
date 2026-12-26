@@ -14,9 +14,11 @@ calls, and are excluded from packaged runtime plugins.
 | [`prepare_release.py`](prepare_release.py) | Validate release tag/SHA/manifests, stage archives atomically, and emit `SHA256SUMS` | Python 3.10+ stdlib |
 | [`validate_segment.py`](validate_segment.py) | Privacy-safe structural, contamination, and gitignore validator for `SOUL.md` / `MEMORY.md` pairs | Python 3.10+ stdlib + `git` |
 | [`eval_scenarios.py`](eval_scenarios.py) | Offline `audit`, `export`, and deterministic `grade` runner for co-located `test_scenarios.yaml` suites | Python 3.10+ stdlib + PyYAML |
+| [`check_drift.py`](check_drift.py) | Offline deterministic spec-to-code drift verifier (links, missing files, line ranges, symbols) | Python 3.10+ stdlib |
 
-All commands exit `0` on success and non-zero (`1` on validation or threshold
-failure, `2` on invalid CLI arguments) on error.
+All commands exit `0` on success and non-zero (`1` on validation, drift, or
+threshold failure, `2` on invalid CLI arguments or unsafe/unreadable drift
+inputs) on error.
 
 ## Usage
 
@@ -69,8 +71,8 @@ Audit, export, and deterministically grade co-located `test_scenarios.yaml`
 files under `skills/` and `openai/skills/`:
 
 ```sh
-# Validate schemas, regexes, rule paths, JSON serializability, and negative-assertion floor
-python3 scripts/eval_scenarios.py audit --min-negative-per-skill 2
+# Validate schemas, regexes, ReDoS budget, rule paths, JSON serializability, and negative-assertion floor
+python3 scripts/eval_scenarios.py audit --min-negative-per-skill 2 --max-regex-ms 50
 
 # Export validated scenarios as UTF-8 JSONL
 python3 scripts/eval_scenarios.py export --skill egm-drift-report --output scenarios.jsonl
@@ -85,16 +87,45 @@ python3 scripts/eval_scenarios.py grade \
 Each line in `responses.jsonl` must be a JSON object with `skill`,
 `scenario_id`, optional positive integer `trial` (default `1`), and either
 `response` (single-turn string) or `responses` (list matching turn count).
+`--max-regex-ms` flags unanchored lookahead scans (`(?=.*` / `(?=.+` without
+`\A` or `^`) and bounds runtime across six deterministic non-matching probes.
 `--per-skill-fail-under` checks each skill present in `--responses`.
 Pass `--repo-root <path>` to target another checkout, `--skill <name>` to
 filter, or `--json` for structured output (`pass@k`, `pass^k`, assertion partial
 credit, and per-skill rollups).
 
+### `check_drift.py`
+
+Run deterministic spec-to-code drift checks against local Markdown documents:
+
+```sh
+# Scan active design docs, skipping Proposed/Draft RFCs and Deferred sections
+python3 scripts/check_drift.py docs/designs/ --skip-proposed --skip-section Deferred
+
+# Structured JSON output
+python3 scripts/check_drift.py docs/designs/ --skip-proposed --skip-section Deferred --json
+```
+
+Flags:
+- `--repo-root PATH`: Repository root directory (default: repo containing `scripts/`).
+- `--skip-proposed`: Skip documents whose first 30 lines declare `Status:` as `Draft`, `Proposed`, `Proposal`, `Not planned`, `RFC`, `Deprecated`, or `Superseded`.
+- `--skip-section NAME`: Repeatable, case-insensitive heading name to skip (for example `Deferred`).
+- `--root-prefix DIR`: Additional top-level directory prefix to recognize in backticked paths.
+- `--json`: Emit structured JSON report (`findings`, `files_scanned`, `files_skipped`, `truncated`, `totals`).
+- `--output PATH`: Optional output file path (refuses symlinks).
+
+Checks `Broken Relative Link`, `Missing File`, `Out-of-Bounds Line Range`, and
+`Missing Symbol at Anchor` (skipping index files `README.md`, `SITEMAP.md`,
+`INDEX.md`, fenced code blocks, inline backticked markdown link examples, and
+lines annotated with `<!-- egm-drift:ignore -->`). Exit `0` means `No drift
+detected.`; exit `1` means drift was detected; exit `2` means invalid CLI args
+or unsafe/unreadable input.
+
 ## Shared Security Invariants
 
-- Bounded file reads (`validate_segment.py`: 1 MiB cap; `eval_scenarios.py`: 10 MiB cap).
-- Leaf symlink rejection (`is_symlink()`, `O_NOFOLLOW`, `ELOOP`/`EMLINK`) plus `O_BINARY` (disabling Windows newline translation) and fd-leak cleanup if `os.fdopen` fails; `eval_scenarios.py` additionally rejects repo-relative parent symlinks via `_has_symlink_component` for scenario discovery, loading, rule, and skill paths.
-- Non-blocking opens (`O_NONBLOCK`) in `eval_scenarios.py` to avoid hanging on POSIX FIFOs.
+- Bounded file reads (`validate_segment.py`: 1 MiB cap; `eval_scenarios.py` and `check_drift.py`: 10 MiB cap; `check_drift.py` also caps scans at 2,000 files, 1,000 findings, and 500 cached source files).
+- Leaf symlink rejection (`is_symlink()`, `O_NOFOLLOW`, `ELOOP`/`EMLINK`) plus `O_BINARY` (disabling Windows newline translation) and fd-leak cleanup if `os.fdopen` fails; `eval_scenarios.py` and `check_drift.py` additionally reject repo-relative parent symlinks via `_has_symlink_component`.
+- Non-blocking opens (`O_NONBLOCK`) in `eval_scenarios.py` and `check_drift.py` to avoid hanging on POSIX FIFOs.
 - Literal-LF JSONL splitting so Unicode line separators (`U+2028`, `U+2029`) inside JSON strings stay intact.
 - Exact `Decimal` threshold comparisons and strict rejection of duplicate YAML keys, cross-root duplicate `(skill, scenario_id)` keys, and non-standard JSON constants (`NaN`/`Infinity`).
 

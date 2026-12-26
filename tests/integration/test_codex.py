@@ -98,20 +98,26 @@ def read_trace(thread_id: str) -> list[dict]:
 
 def child_traces(trace: list[dict]) -> dict[str, list[dict]]:
     """Use native activity events; never trust a parent-written completion file."""
-    activities = [
-        e["payload"]["item"] for e in trace
-        if e["type"] == "event_msg"
-        and e["payload"].get("type") == "item_completed"
-        and e["payload"].get("item", {}).get("type") == "SubAgentActivity"
-    ]
-    started = {a["agent_thread_id"] for a in activities if a["kind"] == "started"}
-    completed = {a["agent_thread_id"] for a in activities if a["kind"] == "completed"}
+    activities = []
+    for e in trace:
+        if not isinstance(e, dict) or e.get("type") != "event_msg":
+            continue
+        payload = e.get("payload")
+        if not isinstance(payload, dict) or payload.get("type") != "item_completed":
+            continue
+        item = payload.get("item")
+        if isinstance(item, dict) and item.get("type") == "SubAgentActivity":
+            activities.append(item)
+    started = {a["agent_thread_id"] for a in activities if a.get("kind") == "started"}
+    completed = {a["agent_thread_id"] for a in activities if a.get("kind") == "completed"}
     assert started, "No native SubAgentActivity launch evidence; check CLI trace schema"
     assert started <= completed, "Native reviewers did not all complete"
     children = {thread_id: read_trace(thread_id) for thread_id in started}
     for child in children.values():
         assert any(
-            e["type"] == "event_msg"
+            isinstance(e, dict)
+            and e.get("type") == "event_msg"
+            and isinstance(e.get("payload"), dict)
             and e["payload"].get("type") == "task_complete"
             for e in child
         ), "Child has no completed turn"
@@ -119,12 +125,21 @@ def child_traces(trace: list[dict]) -> dict[str, list[dict]]:
 
 
 def assert_isolated_spawns(trace: list[dict]) -> None:
-    spawns = [
-        json.loads(e["payload"]["arguments"]) for e in trace
-        if e["type"] == "response_item"
-        and e["payload"].get("type") == "function_call"
-        and e["payload"].get("name", "").split("__")[-1] == "spawn_agent"
-    ]
+    spawns = []
+    for e in trace:
+        if not isinstance(e, dict) or e.get("type") != "response_item":
+            continue
+        payload = e.get("payload")
+        if (
+            isinstance(payload, dict)
+            and payload.get("type") == "function_call"
+            and isinstance(payload.get("name"), str)
+            and payload["name"].split("__")[-1] == "spawn_agent"
+            and isinstance(payload.get("arguments"), str)
+        ):
+            parsed = json.loads(payload["arguments"])
+            assert isinstance(parsed, dict), "spawn_agent arguments must be a JSON object"
+            spawns.append(parsed)
     assert spawns, "No native spawn tool arguments retained in trace"
     assert all(s.get("fork_context") is False or s.get("fork_turns") == "none"
                for s in spawns), "Reviewer inherited parent turns"
@@ -134,13 +149,17 @@ def successful_reads(trace: list[dict]) -> set[pathlib.Path]:
     """Inspect executed file reads, not filenames mentioned by the model."""
     paths = set()
     for event in trace:
-        if (event.get("type") != "event_msg"
-                or event.get("payload", {}).get("type") != "item_completed"):
+        if not isinstance(event, dict) or event.get("type") != "event_msg":
             continue
-        item = event["payload"].get("item", {})
-        if (item.get("type") != "CommandExecution"
+        payload = event.get("payload")
+        if not isinstance(payload, dict) or payload.get("type") != "item_completed":
+            continue
+        item = payload.get("item")
+        if (not isinstance(item, dict)
+                or item.get("type") != "CommandExecution"
                 or item.get("status") not in {"completed", "failed"}
-                or not (item.get("aggregated_output") or "").strip()):
+                or not isinstance(item.get("aggregated_output"), str)
+                or not item["aggregated_output"].strip()):
             continue
         output = item["aggregated_output"]
         exit_code = item.get("exit_code")
@@ -148,17 +167,24 @@ def successful_reads(trace: list[dict]) -> set[pathlib.Path]:
         # later missing operand. Count a file only when its own contents are
         # visibly present in the captured output.
         cwd_value = item.get("cwd")
-        if not cwd_value:
+        if not isinstance(cwd_value, str) or not cwd_value:
             continue
         cwd = pathlib.Path(url2pathname(urlparse(cwd_value).path))
-        for command in item.get("parsed_cmd", []):
-            if command.get("type") == "read" and command.get("path"):
+        parsed_cmds = item.get("parsed_cmd")
+        if not isinstance(parsed_cmds, list):
+            continue
+        for command in parsed_cmds:
+            if not isinstance(command, dict):
+                continue
+            if command.get("type") == "read" and isinstance(command.get("path"), str) and command["path"]:
                 if exit_code == 0:
                     paths.add((cwd / command["path"]).resolve())
             elif command.get("type") == "unknown":
                 # Codex labels compound shell commands as unknown. Inspect
                 # only standalone cat segments with literal absolute paths.
                 raw = command.get("cmd", "")
+                if not isinstance(raw, str):
+                    continue
                 try:
                     lexer = shlex.shlex(raw, posix=True, punctuation_chars=";")
                     lexer.whitespace_split = True
@@ -179,9 +205,13 @@ def successful_reads(trace: list[dict]) -> set[pathlib.Path]:
                         continue
                     for arg in args[1:]:
                         path = pathlib.Path(arg).resolve()
+                        if not path.is_file():
+                            continue
                         try:
-                            contents = path.read_text(encoding="utf-8")
-                        except (OSError, UnicodeError):
+                            with path.open("rb") as fh:
+                                raw_bytes = fh.read(4096)
+                            contents = raw_bytes.decode("utf-8", errors="replace")
+                        except OSError:
                             continue
                         evidence = contents[:200]
                         if evidence and evidence in output:

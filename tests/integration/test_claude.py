@@ -39,14 +39,21 @@ def assert_child_probe(
     if not line.strip():
       continue
     event = json.loads(line)
-    content = event.get("message", {}).get("content", [])
+    assert isinstance(event, dict), "Trace line must be a JSON object"
+    message = event.get("message")
+    if message is None:
+      continue
+    assert isinstance(message, dict), "Trace event message must be a JSON object"
+    content = message.get("content", [])
     for block in content if isinstance(content, list) else []:
+      if not isinstance(block, dict):
+        raise AssertionError("Trace message content block must be a JSON object")
       if event.get("type") == "assistant":
         # A handback ends the child, so later output would compete with its answer.
-        assert handback_id is None or block["type"] not in ("text", "tool_use"), (
+        assert handback_id is None or block.get("type") not in ("text", "tool_use"), (
             "Output follows SubagentHandback"
         )
-        if block["type"] == "tool_use":
+        if block.get("type") == "tool_use":
           if block["name"] == "SubagentHandback":
             answer = block.get("input")
             assert (
@@ -148,8 +155,15 @@ Do not read other plugins or logs, use MCP, or modify files.
             (traces / f"{session}.jsonl").read_text().split("\n") if line.strip()]
   calls, successful = {}, set()
   for event in parent:
-    content = event.get("message", {}).get("content", [])
+    if not isinstance(event, dict):
+      raise AssertionError("Parent trace line must be a JSON object")
+    message = event.get("message")
+    if not isinstance(message, dict):
+      continue
+    content = message.get("content", [])
     for block in content if isinstance(content, list) else []:
+      if not isinstance(block, dict):
+        raise AssertionError("Parent trace content block must be a JSON object")
       if block.get("type") == "tool_use":
         calls[block["id"]] = block
       if block.get("type") == "tool_result" and not block.get("is_error"):

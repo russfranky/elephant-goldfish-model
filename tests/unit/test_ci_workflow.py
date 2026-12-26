@@ -115,3 +115,11 @@ def test_every_workflow_job_has_timeout() -> None:
     jobs = yaml.safe_load(path.read_text())["jobs"]
     for name, job in jobs.items():
       assert "timeout-minutes" in job, f"{path.name}: {name} has no timeout"
+
+
+def test_unit_job_runs_offline_quality_gates() -> None:
+  runs = [step.get("run", "") for step in workflow()["jobs"]["unit"]["steps"]]
+  assert any("scripts/eval_scenarios.py audit --min-negative-per-skill 2 --max-regex-ms 50" in r for r in runs)
+  assert any("scripts/validate_segment.py --allow-template docs/users/_template" in r for r in runs)
+  assert any("scripts/check_drift.py docs/designs/ --skip-proposed --skip-section Deferred" in r for r in runs)
+

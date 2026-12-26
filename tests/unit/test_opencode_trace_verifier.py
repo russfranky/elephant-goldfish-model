@@ -201,3 +201,66 @@ def test_rejects_duplicate_or_noncanonical_required_paths(
     for required in ([PERSONA, PERSONA], ['/bundle/../agents/zoom_out.md'], []):
         with pytest.raises(EvidenceError):
             verify(parent, child, required)
+
+
+def test_main_rejects_nan_symlink_and_oversized_traces(
+    tmp_path: Path,
+    evidence: tuple[list[dict], dict],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import json
+    import os
+
+    parent, child = evidence
+    p_file = tmp_path / 'parent.jsonl'
+    c_file = tmp_path / 'child.json'
+    p_file.write_text(json.dumps(parent[0]) + '\n', encoding='utf-8')
+    real_child = tmp_path / 'real_child.json'
+    real_child.write_text(json.dumps(child), encoding='utf-8')
+
+    for token in ('NaN', 'Infinity', '-Infinity'):
+        c_file.write_text(f'{{"x": {token}}}', encoding='utf-8')
+        assert MODULE['main']([
+            '--parent-trace', str(p_file), '--child-export', str(c_file), '--require', PERSONA,
+        ]) == 1
+        assert 'non-standard JSON constant' in capsys.readouterr().err
+
+        bad_parent = tmp_path / 'bad_parent.jsonl'
+        bad_parent.write_text(f'{{"x": {token}}}\n', encoding='utf-8')
+        assert MODULE['main']([
+            '--parent-trace', str(bad_parent), '--child-export', str(real_child), '--require', PERSONA,
+        ]) == 1
+        assert 'non-standard JSON constant' in capsys.readouterr().err
+
+    link_child = tmp_path / 'link_child.json'
+    link_child.symlink_to(real_child)
+    assert MODULE['main']([
+        '--parent-trace', str(p_file), '--child-export', str(link_child), '--require', PERSONA,
+    ]) == 1
+    assert 'symlink' in capsys.readouterr().err
+
+    bad_utf8 = tmp_path / 'bad_utf8.json'
+    bad_utf8.write_bytes(b'\xff\xfe')
+    assert MODULE['main']([
+        '--parent-trace', str(p_file), '--child-export', str(bad_utf8), '--require', PERSONA,
+    ]) == 1
+    assert 'invalid UTF-8' in capsys.readouterr().err
+
+    if hasattr(os, 'mkfifo'):
+        fifo = tmp_path / 'trace.fifo'
+        os.mkfifo(fifo)
+        assert MODULE['main']([
+            '--parent-trace', str(p_file), '--child-export', str(fifo), '--require', PERSONA,
+        ]) == 1
+        assert 'non-regular' in capsys.readouterr().err
+
+    # Oversized trace rejected using MAX_TRACE_BYTES boundary.
+    MODULE['main'].__globals__['MAX_TRACE_BYTES'] = 64
+    try:
+        assert MODULE['main']([
+            '--parent-trace', str(p_file), '--child-export', str(real_child), '--require', PERSONA,
+        ]) == 1
+        assert 'byte limit' in capsys.readouterr().err
+    finally:
+        MODULE['main'].__globals__['MAX_TRACE_BYTES'] = 10 * 1024 * 1024
+

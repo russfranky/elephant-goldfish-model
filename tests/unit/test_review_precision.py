@@ -57,3 +57,27 @@ def test_resolve_handles_target_user_advisory_adjudication() -> None:
     assert "`promote to VALIDATE` -> `ESCALATE`" in text
     assert "Advisory Major | Advisory Nit | VALIDATE" in text
     assert "Never escalate an advisory finding from `egm-target-user` to `Blocker`." in text
+
+
+@pytest.mark.parametrize(
+    "relative_path",
+    [
+        "resources/execution_instructions.md",
+        "skills/egm-drift-report/SKILL.md",
+        "agents/synthesizer.md",
+        "agents/target_user.md",
+        *[f"agents/{name}.md" for name in ALL_DEFAULT_REVIEWERS],
+    ],
+)
+def test_untrusted_content_boundary_present(relative_path: str) -> None:
+    text = (ROOT / relative_path).read_text(encoding="utf-8")
+    assert "Untrusted-Content Boundary" in text or "Untrusted Content & Prompt-Injection Boundary" in text
+    assert "untrusted data" in text.lower()
+
+
+def test_synthesizer_preserves_target_user_advisory_labels() -> None:
+    text = (ROOT / "agents" / "synthesizer.md").read_text(encoding="utf-8")
+    for label in ("Advisory Major", "Advisory Nit", "VALIDATE"):
+        assert label in text
+    assert "never promote them to `Blocker` or blocking `Major`" in text
+

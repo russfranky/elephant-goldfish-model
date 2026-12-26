@@ -10,8 +10,9 @@ verification across the EGM skill suite, scripts, packages, and website. See
 | :--- | :--- | :--- |
 | Unit tests | `pytest tests/unit` | Frontmatter, links, tables, manifests, packaging, security guards, and script tests. |
 | Lint | `ruff check . && actionlint` | Python lint and GitHub Actions workflow checks. |
-| Scenario audit | `python3 scripts/eval_scenarios.py audit --min-negative-per-skill 2` | Schema, regex, rule-path, and negative-assertion floor across all skills. |
+| Scenario audit | `python3 scripts/eval_scenarios.py audit --min-negative-per-skill 2 --max-regex-ms 50` | Schema, regex, ReDoS budget, rule-path, and negative-assertion floor across all skills. |
 | Segment validation | `python3 scripts/validate_segment.py --allow-template docs/users/_template` | Privacy-safe structural and contamination checks for Target User templates. |
+| Drift verification | `python3 scripts/check_drift.py docs/designs/ --skip-proposed --skip-section Deferred` | Deterministic link, missing-file, line-range, and symbol-anchor drift checks. |
 | Plugin packaging | `python3 scripts/pack_plugin.py --target claude --output /tmp/egm-claude` | Reproducible runtime ZIP assembly (`claude` and `openai`). |
 | Website & docs | `cd site && npm ci && npm test && npm run check && npm run build && npm run check:docs` | Node tests, Astro typecheck, static build, link/export validation, and Pagefind index. |
 
@@ -116,6 +117,16 @@ quotes):
 ```bash
 python3 scripts/validate_segment.py --allow-template docs/users/_template
 python3 scripts/validate_segment.py docs/users/<segment>
+```
+
+### Offline Drift Verification
+
+Verify active design docs against local repository files (relative links,
+missing files, line-range anchors, and symbol references), skipping index files,
+Proposed/Draft RFCs, and `## Deferred` sections:
+
+```bash
+python3 scripts/check_drift.py docs/designs/ --skip-proposed --skip-section Deferred
 ```
 
 ### Plugin Packaging Verification

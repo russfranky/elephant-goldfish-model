@@ -24,11 +24,49 @@ from pathlib import Path
 import re
 import stat
 import sys
+import time
 
 import yaml
 
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[1]
 MAX_INPUT_BYTES = 10 * 1024 * 1024  # 10 MiB cap per input file.
+
+_INLINE_FLAGS_RE = re.compile(r"^(?:\(\?[aiLmsux]+(?:-[imsx]+)?\))+")
+_LOOKAHEAD_SCAN_RE = re.compile(r"\(\?=\.[*+]")
+_REDOS_PROBES: tuple[tuple[str, str], ...] = (
+    ("spaces", "a " * 12000 + "END"),
+    ("words", "review finding blocker major " * 1000 + "END"),
+    ("single_line_prose", "design spec section step review wait approve " * 600 + "END"),
+    ("lines", "Line: example text without trigger\n" * 800),
+    ("digits", "1234567890 " * 2500),
+    ("punct", "(foo) [bar] **baz** `qux` : - / " * 800),
+)
+
+
+def _check_regex_safety(
+    compiled: re.Pattern[str],
+    pattern: str,
+    max_regex_ms: float,
+) -> tuple[list[str], float]:
+  """Check regex for unanchored lookahead scans and worst-case probe latency."""
+  issues: list[str] = []
+  body = _INLINE_FLAGS_RE.sub("", pattern)
+  # Flag unanchored (?=.* / (?=.+ scans that cause quadratic backtracking.
+  if _LOOKAHEAD_SCAN_RE.search(body) and not body.startswith((r"\A", "^")):
+    issues.append(f"unanchored lookahead scan in regex {pattern!r} (prefix with \\A)")
+  worst_ms = 0.0
+  for probe_name, payload in _REDOS_PROBES:
+    t0 = time.perf_counter()
+    compiled.search(payload)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    if elapsed_ms > worst_ms:
+      worst_ms = elapsed_ms
+    if elapsed_ms > max_regex_ms:
+      issues.append(
+          f"regex exceeded {max_regex_ms:.1f}ms budget ({elapsed_ms:.1f}ms on "
+          f"{probe_name!r} probe): {pattern!r}"
+      )
+  return issues, worst_ms
 
 ALLOWED_ASSERTION_TYPES = frozenset({
     "contains",
@@ -255,6 +293,7 @@ def _check_json_serializable(value: object) -> str | None:
 def _load_and_validate_skill(
     repo_root: Path,
     scenarios_file: Path,
+    max_regex_ms: float | None = None,
 ) -> tuple[dict[str, object] | None, dict[str, object]]:
   skill_dir = scenarios_file.parent
   skill_name = skill_dir.name
@@ -270,6 +309,8 @@ def _load_and_validate_skill(
       "scenarios_with_negative_checks": 0,
       "errors": errors,
   }
+  if max_regex_ms is not None:
+    summary["worst_regex_ms"] = 0.0
 
   try:
     rel_file = scenarios_file.relative_to(repo_root)
@@ -313,6 +354,7 @@ def _load_and_validate_skill(
   assertion_count = 0
   negative_count = 0
   scenarios_with_negative = 0
+  worst_regex_ms = 0.0
 
   for index, scenario in enumerate(scenarios, start=1):
     if not isinstance(scenario, dict):
@@ -385,12 +427,24 @@ def _load_and_validate_skill(
           )
         elif a_type in REGEX_ASSERTION_TYPES:
           try:
-            re.compile(pattern)
+            compiled = re.compile(pattern)
           except re.error as exc:
             errors.append(
                 f"{rel_display} ({label} turn {turn_idx} assertion {a_idx}): "
                 f"invalid regex {pattern!r}: {exc}"
             )
+          else:
+            if max_regex_ms is not None:
+              safety_issues, elapsed_ms = _check_regex_safety(
+                  compiled, pattern, max_regex_ms
+              )
+              if elapsed_ms > worst_regex_ms:
+                worst_regex_ms = elapsed_ms
+              for issue in safety_issues:
+                errors.append(
+                    f"{rel_display} ({label} turn {turn_idx} assertion "
+                    f"{a_idx}): {issue}"
+                )
         message = assertion.get("message")
         if not isinstance(message, str) or not message.strip():
           errors.append(
@@ -481,6 +535,8 @@ def _load_and_validate_skill(
   summary["assertions"] = assertion_count
   summary["negative_assertions"] = negative_count
   summary["scenarios_with_negative_checks"] = scenarios_with_negative
+  if max_regex_ms is not None:
+    summary["worst_regex_ms"] = round(worst_regex_ms, 3)
   return (data if not errors else None), summary
 
 
@@ -508,6 +564,7 @@ def audit_scenarios(
     repo_root: Path,
     skill: str | None = None,
     min_negative_per_skill: int = 0,
+    max_regex_ms: float | None = None,
 ) -> dict[str, object]:
   """Audit discovered scenario YAML files and return structured counts and errors."""
   if (
@@ -516,10 +573,19 @@ def audit_scenarios(
       or min_negative_per_skill < 0
   ):
     raise ValueError("--min-negative-per-skill must be a non-negative integer")
+  if max_regex_ms is not None:
+    if (
+        isinstance(max_regex_ms, bool)
+        or not isinstance(max_regex_ms, (int, float))
+        or not math.isfinite(max_regex_ms)
+        or max_regex_ms <= 0
+    ):
+      raise ValueError("--max-regex-ms must be a finite positive number")
+    max_regex_ms = float(max_regex_ms)
 
   selected, global_errors = _select_scenario_files(repo_root, skill=skill)
   skills_report: list[dict[str, object]] = []
-  totals = {
+  totals: dict[str, object] = {
       "skills": 0,
       "scenarios": 0,
       "multi_turn_scenarios": 0,
@@ -528,10 +594,15 @@ def audit_scenarios(
       "scenarios_with_negative_checks": 0,
       "errors": len(global_errors),
   }
+  if max_regex_ms is not None:
+    totals["max_regex_ms"] = max_regex_ms
+    totals["worst_regex_ms"] = 0.0
   seen_cross_file: dict[tuple[str, str], str] = {}
 
   for scenarios_file in selected:
-    data, summary = _load_and_validate_skill(repo_root, scenarios_file)
+    data, summary = _load_and_validate_skill(
+        repo_root, scenarios_file, max_regex_ms=max_regex_ms
+    )
     if data is not None:
       skill_name = str(data["skill"])
       rel_display = str(summary["file"])
@@ -555,15 +626,24 @@ def audit_scenarios(
           f"negative assertion(s), found {summary['negative_assertions']}"
       )
     skills_report.append(summary)
-    totals["skills"] += 1
-    totals["scenarios"] += int(summary["scenarios"])
-    totals["multi_turn_scenarios"] += int(summary["multi_turn_scenarios"])
-    totals["assertions"] += int(summary["assertions"])
-    totals["negative_assertions"] += int(summary["negative_assertions"])
-    totals["scenarios_with_negative_checks"] += int(
-        summary["scenarios_with_negative_checks"]
+    totals["skills"] = int(totals["skills"]) + 1
+    totals["scenarios"] = int(totals["scenarios"]) + int(summary["scenarios"])
+    totals["multi_turn_scenarios"] = int(totals["multi_turn_scenarios"]) + int(
+        summary["multi_turn_scenarios"]
     )
-    totals["errors"] += len(summary["errors"])  # type: ignore[arg-type]
+    totals["assertions"] = int(totals["assertions"]) + int(summary["assertions"])
+    totals["negative_assertions"] = int(totals["negative_assertions"]) + int(
+        summary["negative_assertions"]
+    )
+    totals["scenarios_with_negative_checks"] = int(
+        totals["scenarios_with_negative_checks"]
+    ) + int(summary["scenarios_with_negative_checks"])
+    if max_regex_ms is not None:
+      totals["worst_regex_ms"] = max(
+          float(totals["worst_regex_ms"]),
+          float(summary.get("worst_regex_ms", 0.0)),
+      )
+    totals["errors"] = int(totals["errors"]) + len(summary["errors"])  # type: ignore[arg-type]
 
   return {
       "ok": totals["errors"] == 0,
@@ -879,12 +959,18 @@ def _format_audit_text(report: dict[str, object]) -> str:
   for err in report["errors"]:  # type: ignore[union-attr]
     lines.append(f"  ERROR: {err}")
   totals = report["totals"]
+  regex_suffix = ""
+  if "max_regex_ms" in totals:  # type: ignore[operator]
+    regex_suffix = (
+        f", worst regex {float(totals['worst_regex_ms']):.3f}ms"  # type: ignore[index]
+        f" / {float(totals['max_regex_ms']):.1f}ms budget"  # type: ignore[index]
+    )
   lines.append(
       f"Totals: {totals['skills']} skills, {totals['scenarios']} scenarios "  # type: ignore[index]
       f"({totals['multi_turn_scenarios']} multi-turn), "  # type: ignore[index]
       f"{totals['assertions']} assertions "  # type: ignore[index]
       f"({totals['negative_assertions']} negative across "  # type: ignore[index]
-      f"{totals['scenarios_with_negative_checks']} scenarios), "  # type: ignore[index]
+      f"{totals['scenarios_with_negative_checks']} scenarios){regex_suffix}, "  # type: ignore[index]
       f"{totals['errors']} error(s)"  # type: ignore[index]
   )
   return "\n".join(lines)
@@ -964,6 +1050,15 @@ def build_parser() -> argparse.ArgumentParser:
       help="Minimum negative assertions required per skill (default 0).",
   )
   audit_parser.add_argument(
+      "--max-regex-ms",
+      type=float,
+      default=None,
+      help=(
+          "Optional max allowed latency (ms) per regex across deterministic "
+          "non-matching probes; also rejects unanchored lookahead scans."
+      ),
+  )
+  audit_parser.add_argument(
       "--json", action="store_true", help="Emit JSON output."
   )
 
@@ -1016,6 +1111,7 @@ def main(argv: Sequence[str] | None = None) -> int:
           repo_root,
           skill=args.skill,
           min_negative_per_skill=args.min_negative_per_skill,
+          max_regex_ms=args.max_regex_ms,
       )
       if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False))

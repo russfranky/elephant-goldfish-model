@@ -197,16 +197,66 @@ def verify(parent_events: list[Any], child_export: Any, required_paths: list[str
         raise EvidenceError('missing successful required reads: ' + ', '.join(sorted(missing)))
 
 
-def main() -> int:
+MAX_TRACE_BYTES = 10 * 1024 * 1024  # 10 MiB cap per trace file.
+
+
+def _reject_json_constant(token: str) -> Any:
+    raise EvidenceError(f'non-standard JSON constant rejected: {token}')
+
+
+def _load_text_bounded(path: Path) -> str:
+    import errno
+    import os
+    import stat
+
+    if path.is_symlink():
+        raise EvidenceError(f'refusing symlink trace file: {path}')
+    flags = os.O_RDONLY
+    for attr in ('O_NOFOLLOW', 'O_NONBLOCK', 'O_BINARY'):
+        flags |= getattr(os, attr, 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        if exc.errno in (errno.ELOOP, getattr(errno, 'EMLINK', errno.ELOOP)):
+            raise EvidenceError(f'refusing symlink trace file: {path}') from exc
+        raise EvidenceError(f'cannot open trace file {path}: {exc.strerror}') from exc
+    try:
+        fh = os.fdopen(fd, 'rb')
+    except Exception:
+        os.close(fd)
+        raise
+    with fh:
+        st = os.fstat(fh.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise EvidenceError(f'refusing non-regular trace file: {path}')
+        if st.st_size > MAX_TRACE_BYTES:
+            raise EvidenceError(f'trace file exceeds {MAX_TRACE_BYTES} byte limit: {path}')
+        raw = fh.read(MAX_TRACE_BYTES + 1)
+        if len(raw) > MAX_TRACE_BYTES:
+            raise EvidenceError(f'trace file exceeds {MAX_TRACE_BYTES} byte limit: {path}')
+    try:
+        return raw.decode('utf-8', errors='strict')
+    except UnicodeDecodeError as exc:
+        raise EvidenceError(f'invalid UTF-8 in trace file {path}: {exc}') from exc
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--parent-trace', type=Path, required=True)
     parser.add_argument('--child-export', type=Path, required=True)
     parser.add_argument('--require', action='append', required=True, dest='required_paths')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
-        lines = args.parent_trace.read_text(encoding='utf-8').split('\n')
-        parent = [json.loads(line) for line in lines if line.strip()]
-        child = json.loads(args.child_export.read_text(encoding='utf-8'))
+        lines = _load_text_bounded(args.parent_trace).split('\n')
+        parent = [
+            json.loads(line.rstrip('\r'), parse_constant=_reject_json_constant)
+            for line in lines
+            if line.strip()
+        ]
+        child = json.loads(
+            _load_text_bounded(args.child_export),
+            parse_constant=_reject_json_constant,
+        )
         verify(parent, child, args.required_paths)
     except (EvidenceError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         print(f'INCOMPLETE: {exc}', file=sys.stderr)

@@ -105,6 +105,15 @@ jobs:
       - run: python -m pip install --group test
       - run: python -m pytest tests/unit
         shell: bash
+      - name: Audit skill scenarios and regex safety
+        run: python scripts/eval_scenarios.py audit --min-negative-per-skill 2 --max-regex-ms 50
+        shell: bash
+      - name: Validate Target User segment templates
+        run: python scripts/validate_segment.py --allow-template docs/users/_template
+        shell: bash
+      - name: Check active design docs for drift
+        run: python scripts/check_drift.py docs/designs/ --skip-proposed --skip-section Deferred
+        shell: bash
 
   ci:
     name: CI

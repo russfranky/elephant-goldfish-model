@@ -130,7 +130,7 @@ Drafts the execution section:
     separated by a horizontal rule delimiter (`--------------------------------------------------------------------------------`)
     after trailing open questions.
 *   Writes the document to `docs/designs/<FEATURE>.md`.
-*   Registers the document in the design index: `docs/designs/SITEMAP.md` if
+*   Registers the document in the design index: `docs/designs/SITEMAP.md` if <!-- egm-drift:ignore -->
     present, otherwise `docs/designs/README.md`. This repository
     uses `docs/designs/README.md`; contributors update it as required by
     [CONTRIBUTING.md](../../CONTRIBUTING.md).

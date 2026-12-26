@@ -315,3 +315,25 @@ def test_child_probe_handback_rejects_marker_despite_valid_sentinel(
   check_child(events, deny_persona, markers=())
   with pytest.raises(AssertionError):
     check_child(events, deny_persona)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        json.dumps(["not-a-dict"]),
+        json.dumps({"type": "assistant", "message": "not-a-dict"}),
+        json.dumps({"type": "assistant", "message": {"content": ["not-a-block"]}}),
+        "\n".join([
+            json.dumps({"type": "assistant", "message": None}),
+            json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "UNKNOWN"}]}}),
+        ]),
+    ],
+    ids=["non-dict-event", "non-dict-message", "non-dict-block", "null-message-skipped-no-read"],
+)
+def test_child_probe_rejects_malformed_json_shapes(raw: str) -> None:
+  check = runpy.run_path(str(ROOT / "tests/integration/test_claude.py"))[
+      "assert_child_probe"
+  ]
+  with pytest.raises(AssertionError):
+    check(raw, Path("/plugin/agents/zoom_out.md"), ["parent-only-marker"])
+
