@@ -507,8 +507,16 @@ def _select_scenario_files(
 def audit_scenarios(
     repo_root: Path,
     skill: str | None = None,
+    min_negative_per_skill: int = 0,
 ) -> dict[str, object]:
   """Audit discovered scenario YAML files and return structured counts and errors."""
+  if (
+      isinstance(min_negative_per_skill, bool)
+      or not isinstance(min_negative_per_skill, int)
+      or min_negative_per_skill < 0
+  ):
+    raise ValueError("--min-negative-per-skill must be a non-negative integer")
+
   selected, global_errors = _select_scenario_files(repo_root, skill=skill)
   skills_report: list[dict[str, object]] = []
   totals = {
@@ -537,6 +545,15 @@ def audit_scenarios(
           )
         else:
           seen_cross_file[key] = rel_display
+    if (
+        min_negative_per_skill > 0
+        and int(summary["scenarios"]) > 0
+        and int(summary["negative_assertions"]) < min_negative_per_skill
+    ):
+      summary["errors"].append(  # type: ignore[union-attr]
+          f"{summary['file']}: expected at least {min_negative_per_skill} "
+          f"negative assertion(s), found {summary['negative_assertions']}"
+      )
     skills_report.append(summary)
     totals["skills"] += 1
     totals["scenarios"] += int(summary["scenarios"])
@@ -780,6 +797,44 @@ def grade_responses(
       per_scenario
   )
 
+  per_skill_trials: dict[str, list[dict[str, object]]] = defaultdict(list)
+  for trial_item in trials:
+    per_skill_trials[str(trial_item["skill"])].append(trial_item)
+  per_skill_scenarios: dict[str, list[dict[str, object]]] = defaultdict(list)
+  for sc_item in per_scenario:
+    per_skill_scenarios[str(sc_item["skill"])].append(sc_item)
+
+  per_skill: list[dict[str, object]] = []
+  for skill_name in sorted(per_skill_trials):
+    skill_trials = per_skill_trials[skill_name]
+    skill_scenarios = per_skill_scenarios[skill_name]
+    s_trials_total = len(skill_trials)
+    s_trials_passed = sum(1 for item in skill_trials if item["passed"])
+    s_assert_total = sum(int(item["assertions_total"]) for item in skill_trials)
+    s_assert_passed = sum(
+        int(item["assertions_passed"]) for item in skill_trials
+    )
+    per_skill.append({
+        "skill": skill_name,
+        "scenarios_evaluated": len(skill_scenarios),
+        "trials_total": s_trials_total,
+        "trials_passed": s_trials_passed,
+        "trial_pass_rate": s_trials_passed / s_trials_total,
+        "assertions_total": s_assert_total,
+        "assertions_passed": s_assert_passed,
+        "assertion_pass_rate": (
+            s_assert_passed / s_assert_total if s_assert_total > 0 else 0.0
+        ),
+        "mean_pass_at_k": (
+            sum(float(s["pass_at_k"]) for s in skill_scenarios)
+            / len(skill_scenarios)
+        ),
+        "mean_pass_pow_k": (
+            sum(float(s["pass_pow_k"]) for s in skill_scenarios)
+            / len(skill_scenarios)
+        ),
+    })
+
   return {
       "trials_total": trials_total,
       "trials_passed": trials_passed,
@@ -789,6 +844,7 @@ def grade_responses(
       "assertion_pass_rate": assertion_pass_rate,
       "mean_pass_at_k": mean_pass_at_k,
       "mean_pass_pow_k": mean_pass_pow_k,
+      "skills": per_skill,
       "scenarios": per_scenario,
       "trials": trials,
   }
@@ -834,14 +890,21 @@ def _format_audit_text(report: dict[str, object]) -> str:
   return "\n".join(lines)
 
 
-def _format_grade_text(report: dict[str, object], fail_under: float) -> str:
+def _format_grade_text(
+    report: dict[str, object],
+    fail_under: float,
+    per_skill_fail_under: float | None = None,
+) -> str:
   trial_pct = float(report["trial_pass_rate"]) * 100.0
   assert_pct = float(report["assertion_pass_rate"]) * 100.0
+  threshold_desc = f"threshold {fail_under:.2f}%"
+  if per_skill_fail_under is not None:
+    threshold_desc += f"; per-skill {per_skill_fail_under:.2f}%"
   lines = [
       "Scenario grading summary:",
       (
           f"  Trials:     {report['trials_passed']}/{report['trials_total']} "
-          f"({trial_pct:.2f}% pass rate; threshold {fail_under:.2f}%)"
+          f"({trial_pct:.2f}% pass rate; {threshold_desc})"
       ),
       (
           f"  Assertions: {report['assertions_passed']}/{report['assertions_total']} "
@@ -852,6 +915,20 @@ def _format_grade_text(report: dict[str, object], fail_under: float) -> str:
           f"mean pass^k: {float(report['mean_pass_pow_k']):.3f}"
       ),
   ]
+  skills = report.get("skills", [])
+  if skills:
+    lines.append("  Per-skill breakdown:")
+    for item in skills:  # type: ignore[union-attr]
+      s_trial_pct = float(item["trial_pass_rate"]) * 100.0
+      s_assert_pct = float(item["assertion_pass_rate"]) * 100.0
+      lines.append(
+          f"    - {item['skill']}: "
+          f"{item['trials_passed']}/{item['trials_total']} trials "
+          f"({s_trial_pct:.2f}%), "
+          f"{s_assert_pct:.2f}% assertions, "
+          f"pass@k={float(item['mean_pass_at_k']):.3f}, "
+          f"pass^k={float(item['mean_pass_pow_k']):.3f}"
+      )
   for trial in report["trials"]:  # type: ignore[union-attr]
     if not trial["passed"]:
       lines.append(
@@ -881,6 +958,12 @@ def build_parser() -> argparse.ArgumentParser:
   )
   audit_parser.add_argument("--skill", help="Filter to a single skill name.")
   audit_parser.add_argument(
+      "--min-negative-per-skill",
+      type=int,
+      default=0,
+      help="Minimum negative assertions required per skill (default 0).",
+  )
+  audit_parser.add_argument(
       "--json", action="store_true", help="Emit JSON output."
   )
 
@@ -908,6 +991,15 @@ def build_parser() -> argparse.ArgumentParser:
       default=100.0,
       help="Minimum required trial pass percentage (0-100, default 100.0).",
   )
+  grade_parser.add_argument(
+      "--per-skill-fail-under",
+      type=float,
+      default=None,
+      help=(
+          "Optional minimum required trial pass percentage for each skill "
+          "present in --responses (0-100)."
+      ),
+  )
   return parser
 
 
@@ -920,7 +1012,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
   try:
     if args.command == "audit":
-      report = audit_scenarios(repo_root, skill=args.skill)
+      report = audit_scenarios(
+          repo_root,
+          skill=args.skill,
+          min_negative_per_skill=args.min_negative_per_skill,
+      )
       if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False))
       else:
@@ -947,20 +1043,42 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "grade":
       if not math.isfinite(args.fail_under) or not (0.0 <= args.fail_under <= 100.0):
         raise ValueError("--fail-under must be between 0 and 100")
+      if args.fail_under == 0.0:
+        args.fail_under = 0.0
+      if args.per_skill_fail_under is not None:
+        if not math.isfinite(args.per_skill_fail_under) or not (
+            0.0 <= args.per_skill_fail_under <= 100.0
+        ):
+          raise ValueError("--per-skill-fail-under must be between 0 and 100")
+        if args.per_skill_fail_under == 0.0:
+          args.per_skill_fail_under = 0.0
       report = grade_responses(repo_root, args.responses, skill=args.skill)
       if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False))
       else:
-        print(_format_grade_text(report, args.fail_under))
-      return (
-          0
-          if _meets_threshold(
-              int(report["trials_passed"]),
-              int(report["trials_total"]),
-              args.fail_under,
-          )
-          else 1
+        print(
+            _format_grade_text(
+                report,
+                args.fail_under,
+                per_skill_fail_under=args.per_skill_fail_under,
+            )
+        )
+      overall_ok = _meets_threshold(
+          int(report["trials_passed"]),
+          int(report["trials_total"]),
+          args.fail_under,
       )
+      per_skill_ok = True
+      if args.per_skill_fail_under is not None:
+        per_skill_ok = all(
+            _meets_threshold(
+                int(item["trials_passed"]),
+                int(item["trials_total"]),
+                args.per_skill_fail_under,
+            )
+            for item in report["skills"]  # type: ignore[union-attr]
+        )
+      return 0 if (overall_ok and per_skill_ok) else 1
   except ValueError as exc:
     print(f"Error: {exc}", file=sys.stderr)
     return 1

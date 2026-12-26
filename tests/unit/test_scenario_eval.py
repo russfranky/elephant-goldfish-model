@@ -113,7 +113,7 @@ def _write_jsonl(path: Path, rows: list[dict[str, object]]) -> Path:
 
 
 def test_audit_repo_scenarios_succeeds(capsys: pytest.CaptureFixture[str]) -> None:
-  code = eval_scenarios.main(["audit", "--json"])
+  code = eval_scenarios.main(["audit", "--min-negative-per-skill", "2", "--json"])
   assert code == 0
   report = json.loads(capsys.readouterr().out)
   assert report["ok"] is True
@@ -654,3 +654,268 @@ def test_audit_rejects_empty_assertions_duplicates_symlinks_and_bad_yaml(
   dup_key_report = eval_scenarios.audit_scenarios(dup_key_repo, skill="dup-key")
   assert dup_key_report["ok"] is False
   assert any("duplicate key" in e for e in dup_key_report["skills"][0]["errors"])
+
+
+def test_audit_min_negative_per_skill(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+  repo = _create_fixture_repo(tmp_path)
+  # demo-skill has 3 negative assertions; chat-demo has 0.
+  assert (
+      eval_scenarios.main([
+          "--repo-root",
+          str(repo),
+          "audit",
+          "--skill",
+          "demo-skill",
+          "--min-negative-per-skill",
+          "3",
+      ])
+      == 0
+  )
+  capsys.readouterr()
+
+  assert (
+      eval_scenarios.main([
+          "--repo-root",
+          str(repo),
+          "audit",
+          "--min-negative-per-skill",
+          "1",
+          "--json",
+      ])
+      == 1
+  )
+  report = json.loads(capsys.readouterr().out)
+  assert report["ok"] is False
+  chat_entry = next(s for s in report["skills"] if s["skill"] == "chat-demo")
+  assert any("expected at least 1 negative assertion" in e for e in chat_entry["errors"])
+
+  assert (
+      eval_scenarios.main([
+          "--repo-root",
+          str(repo),
+          "audit",
+          "--min-negative-per-skill",
+          "-1",
+      ])
+      == 1
+  )
+  assert "--min-negative-per-skill" in capsys.readouterr().err
+
+
+def test_grade_per_skill_rollup_and_threshold_gate(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+  repo = _create_fixture_repo(tmp_path)
+  # demo-skill: 2/2 pass (100%); chat-demo: 1/2 pass (50%); overall: 3/4 (75%).
+  responses = _write_jsonl(
+      tmp_path / "multi_skill.jsonl",
+      [
+          {
+              "skill": "demo-skill",
+              "scenario_id": "single_all_types",
+              "trial": 1,
+              "response": "STATUS: OK Verified",
+          },
+          {
+              "skill": "demo-skill",
+              "scenario_id": "single_all_types",
+              "trial": 2,
+              "response": "STATUS: OK Verified",
+          },
+          {
+              "skill": "chat-demo",
+              "scenario_id": "chat_one",
+              "trial": 1,
+              "response": "Hi there",
+          },
+          {
+              "skill": "chat-demo",
+              "scenario_id": "chat_one",
+              "trial": 2,
+              "response": "Bye",
+          },
+      ],
+  )
+  report = eval_scenarios.grade_responses(repo, responses)
+  assert [s["skill"] for s in report["skills"]] == ["chat-demo", "demo-skill"]
+  chat_s, demo_s = report["skills"]
+  assert chat_s["scenarios_evaluated"] == 1
+  assert chat_s["trials_total"] == 2
+  assert chat_s["trials_passed"] == 1
+  assert chat_s["trial_pass_rate"] == 0.5
+  assert chat_s["assertion_pass_rate"] == 0.5
+  assert chat_s["mean_pass_at_k"] == 1.0
+  assert chat_s["mean_pass_pow_k"] == 0.0
+  assert demo_s["scenarios_evaluated"] == 1
+  assert demo_s["trials_total"] == 2
+  assert demo_s["trials_passed"] == 2
+  assert demo_s["trial_pass_rate"] == 1.0
+  assert demo_s["assertion_pass_rate"] == 1.0
+  assert demo_s["mean_pass_at_k"] == 1.0
+  assert demo_s["mean_pass_pow_k"] == 1.0
+
+  # Overall 75% meets --fail-under 75, but chat-demo (50%) fails --per-skill-fail-under 60.
+  assert (
+      eval_scenarios.main([
+          "--repo-root",
+          str(repo),
+          "grade",
+          "--responses",
+          str(responses),
+          "--fail-under",
+          "75",
+          "--per-skill-fail-under",
+          "60",
+      ])
+      == 1
+  )
+  out = capsys.readouterr().out
+  assert "Per-skill breakdown:" in out
+  assert "chat-demo" in out and "demo-skill" in out
+
+  assert (
+      eval_scenarios.main([
+          "--repo-root",
+          str(repo),
+          "grade",
+          "--responses",
+          str(responses),
+          "--fail-under",
+          "75",
+          "--per-skill-fail-under",
+          "50",
+      ])
+      == 0
+  )
+  capsys.readouterr()
+
+  # Exact Decimal threshold per skill (29/100 passes 29, fails 30).
+  rows_29 = [
+      {
+          "skill": "demo-skill",
+          "scenario_id": "single_all_types",
+          "trial": i,
+          "response": "STATUS: OK Verified",
+      }
+      for i in range(1, 3)
+  ] + [
+      {
+          "skill": "chat-demo",
+          "scenario_id": "chat_one",
+          "trial": i,
+          "response": "Hi" if i <= 29 else "Bye",
+      }
+      for i in range(1, 101)
+  ]
+  exact_file = _write_jsonl(tmp_path / "exact_skill_29.jsonl", rows_29)
+  assert (
+      eval_scenarios.main([
+          "--repo-root",
+          str(repo),
+          "grade",
+          "--responses",
+          str(exact_file),
+          "--fail-under",
+          "0",
+          "--per-skill-fail-under",
+          "29",
+      ])
+      == 0
+  )
+  assert (
+      eval_scenarios.main([
+          "--repo-root",
+          str(repo),
+          "grade",
+          "--responses",
+          str(exact_file),
+          "--fail-under",
+          "0",
+          "--per-skill-fail-under",
+          "30",
+      ])
+      == 1
+  )
+  capsys.readouterr()
+
+  for bad_pct in ("nan", "inf", "-1", "101"):
+    assert (
+        eval_scenarios.main([
+            "--repo-root",
+            str(repo),
+            "grade",
+            "--responses",
+            str(responses),
+            "--per-skill-fail-under",
+            bad_pct,
+        ])
+        == 1
+    )
+    assert "--per-skill-fail-under" in capsys.readouterr().err
+
+  # Bool rejected for min_negative_per_skill.
+  with pytest.raises(ValueError, match="non-negative integer"):
+    eval_scenarios.audit_scenarios(repo, min_negative_per_skill=True)
+
+  # Unparseable YAML must not emit a spurious min-negative-assertion error.
+  bad_skill = repo / "skills" / "broken-yaml"
+  bad_skill.mkdir()
+  (bad_skill / "test_scenarios.yaml").write_text(": [unclosed\n", encoding="utf-8")
+  bad_rep = eval_scenarios.audit_scenarios(
+      repo, skill="broken-yaml", min_negative_per_skill=2
+  )
+  assert bad_rep["ok"] is False
+  bad_errs = bad_rep["skills"][0]["errors"]
+  assert any("invalid YAML" in e for e in bad_errs)
+  assert not any("expected at least" in e for e in bad_errs)
+
+  # Distinct trial_pass_rate vs assertion_pass_rate inside one skill rollup.
+  partial_rows = _write_jsonl(
+      tmp_path / "partial_skill.jsonl",
+      [
+          {
+              "skill": "demo-skill",
+              "scenario_id": "single_all_types",
+              "trial": 1,
+              "response": "STATUS: OK Verified",
+          },
+          {
+              "skill": "demo-skill",
+              "scenario_id": "single_all_types",
+              "trial": 2,
+              "response": "STATUS: OK SECRET_42 Verified",
+          },
+          {
+              "skill": "demo-skill",
+              "scenario_id": "multi_turn_demo",
+              "trial": 1,
+              "responses": ["Step 1 ok", "clean"],
+          },
+      ],
+  )
+  assert (
+      eval_scenarios.main([
+          "--repo-root",
+          str(repo),
+          "grade",
+          "--responses",
+          str(partial_rows),
+          "--skill",
+          "demo-skill",
+          "--fail-under",
+          "60",
+          "--per-skill-fail-under",
+          "-0.0",
+          "--json",
+      ])
+      == 0
+  )
+  parsed = json.loads(capsys.readouterr().out)
+  demo_rollup = parsed["skills"][0]
+  assert demo_rollup["scenarios_evaluated"] == 2
+  assert demo_rollup["trial_pass_rate"] == pytest.approx(2 / 3)
+  assert demo_rollup["assertion_pass_rate"] == pytest.approx(9 / 10)
+
+

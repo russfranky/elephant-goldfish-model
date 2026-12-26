@@ -404,3 +404,52 @@ def test_validator_reports_read_error_separately_from_invalid_utf8(
     res = validator.validate_segment(seg, check_git=False)
     assert not res.ok
     assert any(f.category == "read_error" and f.file == "SOUL.md" for f in res.findings)
+
+
+def _load_script_module(name: str, rel_path: str):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_integration_probe_jsonl_parsers_preserve_unicode_separators() -> None:
+    import json
+
+    opencode_probe = _load_script_module(
+        "opencode_native_probe", "tests/integration/opencode_native_probe.py"
+    )
+    copilot_probe = _load_script_module(
+        "copilot_controlled_probe", "tests/integration/copilot_controlled_probe.py"
+    )
+
+    event_one = {"type": "log", "text": "a\u2028b\u2029c\u0085d\x0be\x0cf"}
+    event_two = {"type": "done", "text": "ok"}
+    raw_opencode = (
+        json.dumps(event_one, ensure_ascii=False)
+        + "\r\n   \t  \n"
+        + json.dumps(event_two, ensure_ascii=False)
+        + "\n"
+    )
+    assert opencode_probe.parse_jsonl(raw_opencode) == [event_one, event_two]
+    with pytest.raises(json.JSONDecodeError):
+        opencode_probe.parse_jsonl("{not-json\n")
+    with pytest.raises(ValueError, match="Expected JSON object"):
+        opencode_probe.parse_jsonl("123\n")
+
+    raw_copilot = (
+        "diagnostic prefix line\r\n"
+        + "  {\"ignored\": true}\n"
+        + json.dumps(event_one, ensure_ascii=False)
+        + "\r\n"
+        + "non-json notice\n"
+        + json.dumps(event_two, ensure_ascii=False)
+        + "\n"
+    )
+    assert copilot_probe.parse_json_events(raw_copilot) == [event_one, event_two]
+    with pytest.raises(json.JSONDecodeError):
+        copilot_probe.parse_json_events("{bad\n")
+

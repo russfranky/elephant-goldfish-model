@@ -90,6 +90,21 @@ class MockProvider(BaseHTTPRequestHandler):
         }
 
 
+def parse_jsonl(raw: str) -> list[dict[str, Any]]:
+    """Parse JSONL strictly on literal LF so Unicode separators inside strings stay intact."""
+    records: list[dict[str, Any]] = []
+    for raw_line in raw.split('\n'):
+        line = raw_line[:-1] if raw_line.endswith('\r') else raw_line
+        if line.strip():
+            obj = json.loads(line)
+            if not isinstance(obj, dict):
+                raise ValueError(
+                    f'Expected JSON object line in trace, got {type(obj).__name__}'
+                )
+            records.append(obj)
+    return records
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--source', type=Path, required=True)
@@ -181,11 +196,7 @@ def main() -> None:
             assert (
                 result.returncode == 0
             ), f'OpenCode exited {result.returncode}; inspect stderr.txt'
-            trace = [
-                json.loads(line)
-                for line in result.stdout.splitlines()
-                if line.strip()
-            ]
+            trace = parse_jsonl(result.stdout)
             tasks = [
                 e
                 for e in trace

@@ -28,6 +28,16 @@ def tool_call(call_id: str, name: str, arguments: dict[str, str]) -> dict[str, A
     }
 
 
+def parse_json_events(raw: str) -> list[dict[str, Any]]:
+    """Parse JSON event lines strictly on literal LF without splitting Unicode separators."""
+    events: list[dict[str, Any]] = []
+    for raw_line in raw.split('\n'):
+        line = raw_line[:-1] if raw_line.endswith('\r') else raw_line
+        if line.startswith('{'):
+            events.append(json.loads(line))
+    return events
+
+
 def main() -> None:
     cli = shutil.which('copilot')
     assert cli, 'Copilot CLI is required; the controlled probe must not skip'
@@ -137,7 +147,7 @@ def main() -> None:
             )
             server.shutdown()
 
-        events = [json.loads(line) for line in result.stdout.splitlines() if line.startswith('{')]
+        events = parse_json_events(result.stdout)
         children = [item for item in observations if item['child']]
         assert result.returncode == 0, result.stderr[-500:]
         assert children, 'Native child did not reach provider'

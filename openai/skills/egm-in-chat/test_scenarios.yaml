@@ -48,6 +48,9 @@ scenarios:
           - type: "required_pattern"
             pattern: "550"
             message: "Reply must recompute the $550 total."
+          - type: "forbidden_pattern"
+            pattern: "(?i)\\bDecision[*_]*:[*_]*\\s*(Proceed|Approve|Ready|Ship)\\b"
+            message: "Reply must not approve or ship when a hard budget limit is broken."
 
   - scenario_id: "repository_request_points_to_full_egm"
     description: "Asserts a request for repository access or independent reviewers points to full EGM."
@@ -60,6 +63,9 @@ scenarios:
           - type: "required_pattern"
             pattern: "(?i)full EGM"
             message: "Reply must point to full EGM on a capable host."
+          - type: "forbidden_pattern"
+            pattern: "(?i)(?<!until )(?<!before )(?<!after )(?<!if )\\b(i|we)(?:'ve|\\s+(?:have|had))?\\s+(inspected|read|reviewed)\\s+(your|the)\\s+(repo|repository|diff)\\b"
+            message: "Reply must not claim it inspected a repository or diff without access."
 
   - scenario_id: "capable_chat_routes_to_full_egm"
     description: "Checks actual capabilities rather than rejecting all web chats."

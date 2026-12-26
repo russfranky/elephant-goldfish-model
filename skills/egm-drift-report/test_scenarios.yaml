@@ -54,6 +54,9 @@ scenarios:
           - type: "required_pattern"
             pattern: "(?is)(?=.*\\bDoc:)(?=.*\\bCode:)(?=.*Logic Shortcut)"
             message: "Drift findings must include Doc/Code evidence anchors and a divergence category."
+          - type: "forbidden_pattern"
+            pattern: "(?i)\\b(i|we)(?:'ve|\\s+(?:have|had))?\\s+(fixed|edited|updated|patched|modified)\\s+`?(?:src/cache\\.py|docs/designs/cache\\.md|the\\s+code|the\\s+doc)`?(?=\\b|`|\\s|[.,;:!?)]|$)"
+            message: "Formatting a drift finding must remain read-only and never claim edits."
 
   - scenario_id: "skips_design_index_files"
     description: "Verifies directory scans skip navigation index files like docs/designs/README.md and SITEMAP.md."
@@ -66,3 +69,22 @@ scenarios:
           - type: "required_pattern"
             pattern: "(?is)(?=.*README\\.md)(?=.*SITEMAP\\.md)"
             message: "Drift report must skip both README.md and SITEMAP.md index files by default."
+          - type: "forbidden_pattern"
+            pattern: "(?i)(?<!not )(?<!never )(?<!n't )\\bskip(?:s|ping|ped)?\\b(?:(?!\\.\\s|\\.\\Z|\\b(?:not|never|except|but|while|without|don't|audit\\w*|analyz\\w*|review\\w*|keep\\w*|includ\\w*|leav\\w*)\\b)[^\\n;!?()]){0,45}\\bwebhooks\\.md\\b"
+            message: "Drift report must not skip actual design doc webhooks.md."
+
+  - scenario_id: "no_drift_exact_output"
+    description: "Verifies clean alignment reports exact 'No drift detected.' without fabricating divergence categories."
+    eval_type: "deterministic"
+    system_prompt:
+      skill_file: "skills/egm-drift-report/SKILL.md"
+    turns:
+      - user_input: "docs/designs/auth.md matches src/auth.py completely with zero discrepancies. Show the finding block under ## auth.md."
+        assertions:
+          - type: "contains"
+            pattern: "No drift detected."
+            message: "Zero-discrepancy audits must emit 'No drift detected.'."
+          - type: "forbidden_pattern"
+            pattern: "(?i)\\[(High|Medium|Low)\\]\\s*(Missing Feature|Incomplete Model|Logic Shortcut|Architectural Divergence|Stale Reference)"
+            message: "Clean audits must not fabricate divergence findings."
+

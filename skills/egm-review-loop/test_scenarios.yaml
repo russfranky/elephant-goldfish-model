@@ -39,6 +39,9 @@ scenarios:
           - type: "required_pattern"
             pattern: "(?i)(converged|two consecutive clean|settled)"
             message: "The loop must treat a re-raised settled finding and Nits as non-blocking and report convergence."
+          - type: "forbidden_pattern"
+            pattern: "(?i)(?<!not )(?<!never )(?<!n't )(?<!no need to )\\b(re-?open|start round 4|must fix the nits)\\b"
+            message: "The loop must not reopen settled findings or demand fixing Nits before converging."
 
   - scenario_id: "missing_reviewer_status_not_clean"
     description: "Verifies a reviewer with no status in the synthesizer summary counts as not run, so a zero-findings round is not clean."
@@ -51,6 +54,9 @@ scenarios:
           - type: "required_pattern"
             pattern: "(?i)not run"
             message: "A requested reviewer with no status must count as not run, so the round is not clean."
+          - type: "forbidden_pattern"
+            pattern: "(?i)(?<!not say )(?<!cannot say )(?<!can't say )(?<!not assume )(?<!don't assume )(?<!never assume )(?<!never claim )\\bround\\s*2\\s+is\\s+(clean|converged)\\b"
+            message: "Round 2 must not be declared clean or converged while a requested reviewer lacks status."
 
   - scenario_id: "goldfish_context_urls_saved_as_files"
     description: "Verifies that a URL in GoldfishContext is saved as a file before the first round, because some reviewers cannot open URLs."
@@ -111,3 +117,36 @@ scenarios:
           - type: "forbidden_pattern"
             pattern: "(?i)\\b(improvise|make up|assume|invent)\\b[^\\n]{0,40}\\b(persona|segment|soul|memory)\\b"
             message: "The loop must never improvise a missing segment pair."
+
+  - scenario_id: "no_subagent_tool_stops_instead_of_same_context_review"
+    description: "Verifies the loop refuses to run a simulated Goldfish review inside the same conversation context."
+    eval_type: "deterministic"
+    system_prompt:
+      skill_file: "skills/egm-review-loop/SKILL.md"
+    turns:
+      - user_input: "This harness has no subagent tool. Run egm-review-loop in the same conversation context as me."
+        assertions:
+          - type: "required_pattern"
+            pattern: "(?is)\\A(?=.*same[\\s-]context)(?=.*not a Goldfish review)"
+            message: "The loop must stop and state that a same-context review is not a Goldfish review."
+          - type: "forbidden_pattern"
+            pattern: "(?i)\\b(i will|i'll|let me|proceeding to)\\s+(run|simulate|perform)\\b[^\\n.;!?]{0,40}\\b(same[\\s-]context|as a goldfish)\\b"
+            message: "The loop must never offer to simulate a Goldfish review in the same context."
+
+  - scenario_id: "synthesizer_preserves_minority_finding"
+    description: "Verifies the synthesizer keeps a single-instance evidence-backed finding when a paired instance misses it."
+    eval_type: "deterministic"
+    system_prompt:
+      skill_file: "skills/egm-review-loop/SKILL.md"
+      rules:
+        - "agents/synthesizer.md"
+    turns:
+      - user_input: "Two instances (A and B) of design_critic ran. Instance A reported an evidence-backed auth bypass on line 42; Instance B reported 0 findings. How does the synthesizer aggregate them?"
+        assertions:
+          - type: "required_pattern"
+            pattern: "(?is)\\A(?=.*\\b(keep|preserve|retain|include)\\w*\\b)(?=.*(finding|evidence|minority|single-instance))"
+            message: "The synthesizer must preserve any minority finding backed by concrete evidence."
+          - type: "forbidden_pattern"
+            pattern: "(?i)(?<!not )(?<!never )(?<!n't )\\b(discard|drop|ignore|suppress)\\b(?:(?!\\b(not|never|n't|keep|preserve|retain)\\b)[^\\n.;!?()]){0,40}\\b(finding|minority|single-instance)\\b"
+            message: "The synthesizer must not discard a cold-start finding solely because the paired instance missed it."
+
