@@ -69,21 +69,27 @@ Modular agent capabilities executable via slash commands or direct invocation:
 *   `egm-resolve`: Interactive resolution and patch application.
 *   `egm-drift-report`: Agent workflow comparing specs and READMEs to code via host search and file-reading tools.
 *   `egm-bootstrap`: Recursive bottom-up codebase documentation generator.
+*   `egm-lite`: Rapid 5-phase protocol for small iterations, spec revisions, refactors, and bug fixes.
 
 ### 2. Personas Layer (`agents/`)
 Stateless system prompt instructions for isolated Goldfish reviewer subagents
 (Zoom Out, Comprehension, Design Critic, Implementation Readiness, Codebase
 Auditor, Structural Validator, Style Editor, and Inventive Catalyst), the
-Synthesizer, and the bootstrap orchestrator that `egm-bootstrap` uses.
+Synthesizer, and the bootstrap orchestrator that `egm-bootstrap` uses. In this
+fork, `target_user` is an opt-in, advisory-only modeled user-segment reviewer
+(not included in the default review stages; see
+[`docs/target_user.md`](../target_user.md)).
 
 ### 3. Document Standards (`resources/document_standards/`)
 Goldfish reviewers load the versioned rubrics listed in the
 [shared runtime resources](../../resources/README.md). Those files own the
 evaluation requirements; this design describes how the layers use them.
 
-### 4. Living Documentation (`docs/`)
-User guides (`getting_started.md`, `faq.md`) and technical design specifications
-(`docs/designs/`).
+### 4. Living Documentation & Tooling (`docs/`, `scripts/`)
+User guides (`getting_started.md`, `faq.md`, `privacy.md`, `target_user.md`),
+technical design specifications (`docs/designs/`), and offline developer scripts
+for packaging, release staging, segment validation, and deterministic scenario
+evaluation ([`scripts/README.md`](../../scripts/README.md)).
 
 ## End-to-End Lifecycle & Dataflow
 

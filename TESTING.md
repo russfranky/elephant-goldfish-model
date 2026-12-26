@@ -1,6 +1,19 @@
 # EGM Testing Playbook
 
-This document provides a step-by-step developer playbook for running unit tests across the EGM skill suite.
+This document provides a step-by-step developer playbook for running offline
+verification across the EGM skill suite, scripts, packages, and website. See
+[scripts/README.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md) (fork only) for full CLI options.
+
+## Offline Verification Matrix
+
+| Check | Command | Purpose |
+| :--- | :--- | :--- |
+| Unit tests | `pytest tests/unit` | Frontmatter, links, tables, manifests, packaging, security guards, and script tests. |
+| Lint | `ruff check . && actionlint` | Python lint and GitHub Actions workflow checks. |
+| Scenario audit | `python3 scripts/eval_scenarios.py audit --min-negative-per-skill 2` | Schema, regex, rule-path, and negative-assertion floor across all skills. |
+| Segment validation | `python3 scripts/validate_segment.py --allow-template docs/users/_template` | Privacy-safe structural and contamination checks for Target User templates. |
+| Plugin packaging | `python3 scripts/pack_plugin.py --target claude --output /tmp/egm-claude` | Reproducible runtime ZIP assembly (`claude` and `openai`). |
+| Website & docs | `cd site && npm ci && npm test && npm run check && npm run build && npm run check:docs` | Node tests, Astro typecheck, static build, link/export validation, and Pagefind index. |
 
 ---
 
@@ -92,6 +105,43 @@ python3 scripts/eval_scenarios.py export --skill egm-drift-report --output scena
 # and either response (single-turn string) or responses (list matching turn count).
 # --per-skill-fail-under checks each skill present in responses.jsonl.
 python3 scripts/eval_scenarios.py grade --responses responses.jsonl --fail-under 100 --per-skill-fail-under 100
+```
+
+### Target User Segment Validation
+
+Validate the checked-in templates or a private local segment pair offline (the
+validator reports only file names, line numbers, and rule categories, never raw
+quotes):
+
+```bash
+python3 scripts/validate_segment.py --allow-template docs/users/_template
+python3 scripts/validate_segment.py docs/users/<segment>
+```
+
+### Plugin Packaging Verification
+
+Build deterministic runtime archives for Claude and OpenAI and inspect the
+ZIP listing (or run `pytest tests/unit/test_packaging.py`):
+
+```bash
+python3 scripts/pack_plugin.py --target claude --output /tmp/egm-claude
+python3 scripts/pack_plugin.py --target openai --output /tmp/egm-openai
+```
+
+### Website & Docs Verification
+
+From `site/`:
+
+```bash
+npm ci
+npm test
+npm run check
+PUBLIC_GA_MEASUREMENT_ID='' npm run build
+cp dist/index.html /tmp/egm-without-analytics.html
+PUBLIC_GA_MEASUREMENT_ID=G-TEST npm run build
+npm run check:docs
+CHROME_PATH=/path/to/chrome npm run test:browser -- /tmp/egm-without-analytics.html
+rm -f /tmp/egm-without-analytics.html
 ```
 
 ---

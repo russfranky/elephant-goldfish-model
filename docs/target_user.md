@@ -8,6 +8,17 @@ An Expert Goldfish asks: is this spec clear and buildable? Target User asks: doe
 
 It is a model, not a person. It never claims to be human.
 
+### At a glance
+
+| Property | Value |
+| :--- | :--- |
+| Role | Opt-in modeled user-segment reviewer (fork only) |
+| Default status | Not included in default review stages (`egm-review`) |
+| Severity cap | `Advisory Major` (max 5 per session), `Advisory Nit`, or `VALIDATE` (never `Blocker`) |
+| Convergence impact | Never blocks clean rounds or merges |
+| Required inputs | User-facing surface + one `SOUL.md` / `MEMORY.md` pair |
+| Privacy boundary | Gitignored (`docs/users/*`, except `_template/`) and excluded from packaged bundles |
+
 ### When to use it
 
 - Before shipping a new user-facing surface (BRAINSTORM mode).
@@ -48,6 +59,7 @@ Fill guidance:
 Privacy and gitignore:
 
 - Real pairs stay out of git. `.gitignore` ignores everything under `docs/users/*` except `docs/users/_template/`.
+- Packaging scripts (`scripts/pack_plugin.py` and `adapters/opencode/install.py`) exclude private `docs/users/<segment>/` folders from built archives and local installs.
 - Never upload raw pairs.
 - Reports use the segment label only.
 
@@ -117,7 +129,15 @@ Example finding line (invented for illustration only):
 [Advisory Major] stall | "Connect your billing account to continue" | none | user hesitates and reads the rest of the page before deciding
 ```
 
-Elephant answers each finding: accept, reject with reason, or promote to VALIDATE.
+### Resolution mapping (`egm-resolve`)
+
+Elephant answers each finding, mapped deterministically into `egm-resolve` categories (never `Blocker`, never blocking convergence in `egm-review-loop`):
+
+| Target User decision | `egm-resolve` category | Behavior |
+| :--- | :--- | :--- |
+| `accept` | `PROPOSE FIX` | Included in `auto accept` when a concrete edit is proposed |
+| `reject with reason` | `CONTEST` or `DECLINE` | `CONTEST` with checkable evidence, or `DECLINE` for an advisory Nit |
+| `promote to VALIDATE` | `ESCALATE` | Prompts a concrete, falsifiable real-user test; never auto-applied |
 
 ## Limits
 

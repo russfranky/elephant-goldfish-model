@@ -2,14 +2,17 @@
 
 ## Find the right document
 
-| Location | Purpose |
-| --- | --- |
-| [Getting started](getting_started.md) and [FAQ](faq.md) | Installation and everyday use. |
-| [Harnesses](harnesses.md), [Claude](claude.md), and [Codex](codex.md) | Host-specific installation and execution. |
-| [Design documents](https://github.com/google/elephant-goldfish-model/blob/main/docs/designs/README.md) | Architecture, workflow rationale, and implementation plans. |
-| [Shared runtime resources](../resources/README.md) | Authoritative execution rules and review standards. |
-| [Testing playbook](https://github.com/google/elephant-goldfish-model/blob/main/TESTING.md) | Commands and evidence requirements. |
-| [PR #103 verification reports](https://github.com/google/elephant-goldfish-model/pull/103) | Detailed harness results and known verification gaps. |
+| Category | Location | Purpose |
+| --- | --- | --- |
+| Guides & Onboarding | [Getting started](getting_started.md) and [FAQ](faq.md) | Installation, core workflow, review cost, and everyday use. |
+| Platform Integration | [Harnesses](harnesses.md), [Claude](claude.md), and [Codex](codex.md) | Host-specific installation, delegation, and isolation behavior. |
+| Opt-in Reviewer (fork) | [Target User Goldfish](target_user.md) | Advisory-only segment review setup, validation, and limits. |
+| Reference & Standards | [Shared runtime resources](../resources/README.md) | Authoritative execution rules and document review standards. |
+| Developer Tooling | [Developer CLI scripts](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md) (fork only) | Offline packaging, release, segment validation, and scenario evaluation. |
+| Trust, Privacy & Security | [Data handling & privacy](privacy.md) and [Security policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md) (fork only) | Local data flow, private segment boundaries, and vulnerability reporting. |
+| Architecture & Specs | [Design documents](https://github.com/google/elephant-goldfish-model/blob/main/docs/designs/README.md) | System architecture, workflow rationale, and design history. |
+| Verification | [Testing playbook](https://github.com/google/elephant-goldfish-model/blob/main/TESTING.md) and [PR #103 reports](https://github.com/google/elephant-goldfish-model/pull/103) | Offline checks, evidence requirements, and harness test records. |
+| Accessibility | [Accessibility statement](https://github.com/google/elephant-goldfish-model/blob/main/ACCESSIBILITY.md) | Accessibility goals, known limits, and reporting barriers. |
 
 `docs/` explains the system to contributors and users. `resources/` contains
 rules that the runtime reads. Link to those rules when explaining them here;
@@ -93,8 +96,11 @@ their strengths and weaknesses.
 ## Documentation & Guides
 
 *   [Getting Started](getting_started.md): Installation and core workflow.
-*   [Codex](codex.md): Plugin installation and native workflow verification.
-*   [Claude Code](claude.md): Plugin resources and isolated reviewers.
+*   [Harnesses](harnesses.md), [Codex](codex.md), and [Claude Code](claude.md): Host setup and isolated reviewers.
+*   [Target User Goldfish](target_user.md): Opt-in advisory segment review (fork only).
+*   [Data Handling & Privacy](privacy.md): Local data flow and private segment boundaries.
+*   [Security Policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md): Runtime trust model and vulnerability reporting (fork only).
+*   [Developer CLI Scripts](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md): Offline packaging, release, validation, and scenario grading (fork only).
 *   [Frequently Asked Questions (FAQ)](faq.md): Common questions and answers.
 *   [Framework Architecture](https://github.com/google/elephant-goldfish-model/blob/main/docs/designs/architecture.md): Detailed component
     design and lifecycle.

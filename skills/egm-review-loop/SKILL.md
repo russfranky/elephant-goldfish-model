@@ -71,7 +71,8 @@ When resolving names in `Reviewers` and `Standards`:
 
 *   **Reviewer Shortnames**: Map reviewer shortname (e.g., `design_critic`,
     `structural`, `style`, `implementation_readiness`,
-    `codebase_details`, `comprehension`, `zoom_out`, `target_user`) to
+    `codebase_details`, `comprehension`, `zoom_out`, `inventive_catalyst`,
+    `target_user`) to
     `agents/{name}.md`. `target_user` is opt-in only and also requires one
     segment SOUL.md and MEMORY.md pair, see `docs/users/_template/`.
     The persona file defines the reviewer's core mandates, audit vectors, and
