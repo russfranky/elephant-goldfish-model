@@ -35,3 +35,7 @@ The plan must detail these areas if applicable to the proposed changes:
     updates for each file.
 *   **Test Plan**: Specific test cases (happy path and edge cases) that must be
     implemented.
+*   **Verification & Rollback**: Exact verification commands, pass/fail exit
+    criteria, observability checks, and the step-by-step rollback or revert
+    path if a change breaks invariants after landing.
+

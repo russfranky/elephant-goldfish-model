@@ -1,27 +1,55 @@
-import { relative, resolve } from 'node:path';
-import { statSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
+import { realpathSync, statSync } from 'node:fs';
 
 // Astro relocates this module during prerendering. npm runs from site/.
 const root = resolve(process.cwd(), '..');
-const repository = 'https://github.com/google/elephant-goldfish-model/blob/main/';
+const blobPrefix = '/google/elephant-goldfish-model/blob/main/';
+const repository = `https://github.com${blobPrefix}`;
 
-export function repositoryLink(url, file, image = false) {
+function escapesRoot(baseDir, targetPath) {
+  const rel = relative(baseDir, targetPath);
+  return rel === '..' || rel.startsWith('../') || rel.startsWith('..\\') || isAbsolute(rel);
+}
+
+export function repositoryLink(url, file, image = false, repoRoot = root) {
   if (/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(url) || /[\[\]]/.test(url)) return url;
-  const sourcePath = relative(root, file).replaceAll('\\', '/');
+  if (url.includes('\0')) {
+    throw new Error(`Repository reference contains a null byte: ${url} in ${file}`);
+  }
+  const realRoot = realpathSync(repoRoot);
+  const realFile = realpathSync(file);
+  if (escapesRoot(realRoot, realFile)) {
+    throw new Error(`Repository reference source escapes the repository: ${url} in ${file}`);
+  }
+  const sourcePath = relative(realRoot, realFile).replaceAll('\\', '/');
   const target = new URL(url, repository + sourcePath);
-  const path = decodeURIComponent(target.pathname.replace('/google/elephant-goldfish-model/blob/main/', ''));
-  const local = resolve(root, path);
-  const boundary = relative(root, local);
-  if (boundary.startsWith('..') || target.origin !== 'https://github.com' || !target.pathname.startsWith('/google/elephant-goldfish-model/blob/main/')) {
+  let path;
+  try {
+    path = decodeURIComponent(target.pathname.replace(blobPrefix, ''));
+  } catch (cause) {
+    throw new Error(`Malformed repository reference URI: ${url} in ${file}`, { cause });
+  }
+  if (path.includes('\0') || path.includes('\\')) {
+    throw new Error(`Repository reference contains invalid path characters: ${url} in ${file}`);
+  }
+  const local = resolve(realRoot, path);
+  if (escapesRoot(realRoot, local) || target.origin !== 'https://github.com' || !target.pathname.startsWith(blobPrefix)) {
     throw new Error(`Repository reference escapes the repository: ${url} in ${file}`);
   }
+  // Check statSync before realpathSync so missing files still raise ENOENT.
   const directory = statSync(local).isDirectory();
-  if (image) return `https://raw.githubusercontent.com/google/elephant-goldfish-model/main/${target.pathname.split('/blob/main/')[1]}${target.search}${target.hash}`;
-  if (directory) target.pathname = target.pathname.replace('/blob/main/', '/tree/main/');
+  const realLocal = realpathSync(local);
+  if (escapesRoot(realRoot, realLocal)) {
+    throw new Error(`Repository reference escapes the repository: ${url} in ${file}`);
+  }
+  if (image) {
+    return `https://raw.githubusercontent.com/google/elephant-goldfish-model/main/${target.pathname.slice(blobPrefix.length)}${target.search}${target.hash}`;
+  }
+  if (directory) target.pathname = target.pathname.replace(blobPrefix, '/google/elephant-goldfish-model/tree/main/');
   return target.href;
 }
 
-export function transformRepositoryMarkdown(tree, file) {
+export function transformRepositoryMarkdown(tree, file, repoRoot = root) {
   if (/(?:^|[\\/])SKILL\.md$/.test(String(file)) && tree.children[0]?.type === 'heading' && tree.children[0].depth === 1) {
     tree.children.shift();
   }
@@ -33,7 +61,7 @@ export function transformRepositoryMarkdown(tree, file) {
   collect(tree);
   function visit(node) {
     if (['link', 'image', 'definition'].includes(node.type)) {
-      node.url = repositoryLink(node.url, String(file), node.type === 'image' || (node.type === 'definition' && imageReferences.has(node.identifier)));
+      node.url = repositoryLink(node.url, String(file), node.type === 'image' || (node.type === 'definition' && imageReferences.has(node.identifier)), repoRoot);
     }
     node.children?.forEach(visit);
   }

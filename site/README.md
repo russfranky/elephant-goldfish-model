@@ -92,11 +92,13 @@ Documentation page titles use this component beside each skill name.
 
 ```sh
 npm install
-npm run dev      # http://localhost:4321
-npm run check    # astro check
-npm run build    # writes dist/
-npm run check:docs # validates built documentation and Markdown exports
-npm run capture  # rebuilds, then regenerates public/og.png and screenshots/*.png
+npm test             # runs Node unit tests (analytics, accessibility, explainer, markdown links)
+npm run dev          # http://localhost:4321
+npm run check        # astro check
+npm run build        # writes dist/
+npm run check:docs   # validates built documentation and Markdown exports
+npm run test:browser -- /tmp/egm-without-analytics.html # requires G-TEST dist/ build, saved no-ID HTML, and CHROME_PATH if needed
+npm run capture      # rebuilds, then regenerates public/og.png and screenshots/*.png
 ```
 
 `npm run capture` needs a local Chrome (set `CHROME_PATH` when Chrome is not on `PATH`).

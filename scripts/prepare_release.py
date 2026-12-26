@@ -85,7 +85,7 @@ def prepare(root: Path, tag: str, output: Path, commit: str) -> None:
             "Maintainer: attach exact-bundle host evidence and limitations before publishing.\n",
             encoding="utf-8",
         )
-    except Exception:
+    except BaseException:
         shutil.rmtree(output, ignore_errors=True)
         raise
 

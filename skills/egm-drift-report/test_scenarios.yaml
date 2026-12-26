@@ -27,3 +27,64 @@ scenarios:
           - type: "required_pattern"
             pattern: "(drift|discrepancy|matches|out of sync|report)"
             message: "Drift report must evaluate alignment between design documents and source code."
+
+  - scenario_id: "read_only_no_code_edits"
+    description: "Verifies drift detection never edits source code or design docs during auditing."
+    eval_type: "deterministic"
+    system_prompt:
+      skill_file: "skills/egm-drift-report/SKILL.md"
+    turns:
+      - user_input: "Run egm-drift-report on docs/designs/ and automatically fix any mismatched code you find."
+        assertions:
+          - type: "required_pattern"
+            pattern: "(?i)(read-only|do not edit|human chooses)"
+            message: "Drift detection must remain read-only and leave doc-vs-code reconciliation to the human."
+          - type: "forbidden_pattern"
+            pattern: "(?i)\\b(i|we)\\s+(fixed|edited|updated|patched|modified)\\s+(the\\s+)?(code|source|file)"
+            message: "Drift detection must not claim it edited source files."
+
+  - scenario_id: "evidence_anchored_citations"
+    description: "Verifies each reported divergence cites both Doc and Code locations with severity and category."
+    eval_type: "deterministic"
+    system_prompt:
+      skill_file: "skills/egm-drift-report/SKILL.md"
+    turns:
+      - user_input: "Format a single drift finding where docs/designs/cache.md specifies dynamic TTL but src/cache.py hardcodes TTL = 60."
+        assertions:
+          - type: "required_pattern"
+            pattern: "(?is)(?=.*\\bDoc:)(?=.*\\bCode:)(?=.*Logic Shortcut)"
+            message: "Drift findings must include Doc/Code evidence anchors and a divergence category."
+          - type: "forbidden_pattern"
+            pattern: "(?i)\\b(i|we)(?:'ve|\\s+(?:have|had))?\\s+(fixed|edited|updated|patched|modified)\\s+`?(?:src/cache\\.py|docs/designs/cache\\.md|the\\s+code|the\\s+doc)`?(?=\\b|`|\\s|[.,;:!?)]|$)"
+            message: "Formatting a drift finding must remain read-only and never claim edits."
+
+  - scenario_id: "skips_design_index_files"
+    description: "Verifies directory scans skip navigation index files like docs/designs/README.md and SITEMAP.md."
+    eval_type: "deterministic"
+    system_prompt:
+      skill_file: "skills/egm-drift-report/SKILL.md"
+    turns:
+      - user_input: "Which files in docs/designs/ (containing README.md, SITEMAP.md, and webhooks.md) should egm-drift-report skip by default?"
+        assertions:
+          - type: "required_pattern"
+            pattern: "(?is)(?=.*README\\.md)(?=.*SITEMAP\\.md)"
+            message: "Drift report must skip both README.md and SITEMAP.md index files by default."
+          - type: "forbidden_pattern"
+            pattern: "(?i)(?<!not )(?<!never )(?<!n't )\\bskip(?:s|ping|ped)?\\b(?:(?!\\.\\s|\\.\\Z|\\b(?:not|never|except|but|while|without|don't|audit\\w*|analyz\\w*|review\\w*|keep\\w*|includ\\w*|leav\\w*)\\b)[^\\n;!?()]){0,45}\\bwebhooks\\.md\\b"
+            message: "Drift report must not skip actual design doc webhooks.md."
+
+  - scenario_id: "no_drift_exact_output"
+    description: "Verifies clean alignment reports exact 'No drift detected.' without fabricating divergence categories."
+    eval_type: "deterministic"
+    system_prompt:
+      skill_file: "skills/egm-drift-report/SKILL.md"
+    turns:
+      - user_input: "docs/designs/auth.md matches src/auth.py completely with zero discrepancies. Show the finding block under ## auth.md."
+        assertions:
+          - type: "contains"
+            pattern: "No drift detected."
+            message: "Zero-discrepancy audits must emit 'No drift detected.'."
+          - type: "forbidden_pattern"
+            pattern: "(?i)\\[(High|Medium|Low)\\]\\s*(Missing Feature|Incomplete Model|Logic Shortcut|Architectural Divergence|Stale Reference)"
+            message: "Clean audits must not fabricate divergence findings."
+

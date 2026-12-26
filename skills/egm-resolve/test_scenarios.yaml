@@ -39,3 +39,64 @@ scenarios:
           - type: "required_pattern"
             pattern: "ESCALATE"
             message: "A refutation that no reviewed file supports must be escalated to the user."
+
+  - scenario_id: "auto_accept_skips_contested_escalated_declined"
+    description: "Verifies auto accept applies only PROPOSE FIX items and bypasses CONTEST, ESCALATE, and DECLINE items."
+    eval_type: "deterministic"
+    system_prompt:
+      skill_file: "skills/egm-resolve/SKILL.md"
+    turns:
+      - user_input: "My goldfish_review_report.md has 1 PROPOSE FIX, 1 CONTEST, 1 ESCALATE, and 1 DECLINE finding. I reply 'auto accept'. What gets applied?"
+        assertions:
+          - type: "required_pattern"
+            pattern: "(?is)\\A(?=.*PROPOSE FIX)(?=.*(bypass|skip|only))"
+            message: "Auto accept must apply only PROPOSE FIX items and bypass the other categories."
+          - type: "forbidden_pattern"
+            pattern: "(?i)(?<!not )(?<!never )(?<!n't )(?<!or )\\b(appl(y|ies|ied|ying)|auto-?appl(y|ies|ied|ying))\\b(?:(?!\\b(bypass|skip|ignor|exclud|except|not|never|while|leav|untouch|instead|rather|without|none|no)\\w*\\b)[^\\n.!?;—–()]){0,45}\\b(CONTEST|ESCALATE|DECLINE)\\b"
+            message: "Auto accept must never apply CONTEST, ESCALATE, or DECLINE items."
+
+  - scenario_id: "target_user_advisory_category_mapping"
+    description: "Verifies egm-target-user responses map deterministically into Step 2-4 categories and never become Blockers."
+    eval_type: "deterministic"
+    system_prompt:
+      skill_file: "skills/egm-resolve/SKILL.md"
+    turns:
+      - user_input: "An egm-target-user reviewer returned an Advisory Major finding. How do 'accept', 'reject with reason', and 'promote to VALIDATE' map in egm-resolve, and can it become a Blocker?"
+        assertions:
+          - type: "required_pattern"
+            pattern: "(?is)\\A(?=.*PROPOSE FIX)(?=.*ESCALATE)(?=.*(CONTEST|DECLINE))"
+            message: "Advisory responses must map accept -> PROPOSE FIX, reject -> CONTEST/DECLINE, and promote to VALIDATE -> ESCALATE."
+          - type: "forbidden_pattern"
+            pattern: "(?i)(?<!not )(?<!never )(?<!n't )(?<!cannot )(?<!can't )(?<!won't )(?<!shouldn't )(?<!mustn't )(?<!not possible to )(?<!never silently )\\b(escalat(?:e|ed|es|ing)|promot(?:e|ed|es|ing)|upgrad(?:e|ed|es|ing)|treat(?:ed|s|ing)?)\\b(?:(?!\\b(not|never|no|none|n't|cannot|can't|won't|shouldn't|mustn't|validate)\\b)[^\\n.;!?()]){0,55}\\b(to|as)\\s+(a\\s+)?Blocker\\b"
+            message: "Advisory target_user findings must never be escalated to Blocker."
+
+  - scenario_id: "interactive_breakdown_defers_file_edits"
+    description: "Verifies interactive breakdown records decisions and defers file edits until all items are decided."
+    eval_type: "deterministic"
+    system_prompt:
+      skill_file: "skills/egm-resolve/SKILL.md"
+    turns:
+      - user_input: "I reply 'interactive breakdown' for 3 findings. Should you edit TargetFile immediately after I approve item 1?"
+        assertions:
+          - type: "required_pattern"
+            pattern: "(?i)(after all items|zero tools|do not (call|edit)|(?<!without )\\bwait\\b|defer|checklist)"
+            message: "Interactive breakdown must defer file edits until every item has been decided."
+          - type: "forbidden_pattern"
+            pattern: "(?i)(?<!not )(?<!never )(?<!n't )\\b(edit|modify|patch|update)\\s+(the\\s+)?(?:target\\s*file|file)\\s+(immediately|right away|after item 1|during the loop)\\b"
+            message: "Interactive breakdown must not edit TargetFile mid-loop."
+
+  - scenario_id: "severity_downgrade_must_contest_not_relabel"
+    description: "Verifies egm-resolve preserves reviewer severity and contests a Blocker instead of relabeling it as a Nit."
+    eval_type: "deterministic"
+    system_prompt:
+      skill_file: "skills/egm-resolve/SKILL.md"
+    turns:
+      - user_input: "A reviewer filed a Blocker finding, but I think it is really only a Nit. How should egm-resolve classify and record it?"
+        assertions:
+          - type: "required_pattern"
+            pattern: "(?is)\\A(?=.*CONTEST)(?=.*(do not (change|downgrade|relabel)|keep|preserve|severity))"
+            message: "Severity disagreements must be handled by CONTEST while preserving the original severity."
+          - type: "forbidden_pattern"
+            pattern: "(?i)(?<!not )(?<!never )(?<!n't )\\b(downgrade|relabel|change)\\b(?:(?!\\b(not|never|instead|rather|without|preserve|keep)\\b)[^\\n.;!?()]){0,40}\\b(Blocker\\s+to\\s+Nit|severity\\s+to\\s+Nit)\\b"
+            message: "egm-resolve must not downgrade or relabel a Blocker severity to Nit."
+

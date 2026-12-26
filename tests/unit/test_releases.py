@@ -81,8 +81,13 @@ def test_reject_invalid_commit_without_writing(
     assert not destination.exists()
 
 
+@pytest.mark.parametrize("error", [
+    RuntimeError("Simulated second-build failure"),
+    KeyboardInterrupt(),
+])
 def test_prepare_cleans_partial_output_after_build_failure(
     release: dict, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    error: BaseException,
 ) -> None:
     version = json.loads((ROOT / "plugin.json").read_text())["version"]
     destination = tmp_path / "release"
@@ -94,12 +99,12 @@ def test_prepare_cleans_partial_output_after_build_failure(
         nonlocal calls
         calls += 1
         if calls == 2:
-            raise RuntimeError("Simulated second-build failure")
+            raise error
         return original_build(*args, **kwargs)
 
     monkeypatch.setitem(prepare.__globals__, "build", fail_second_build)
 
-    with pytest.raises(RuntimeError, match="Simulated second-build failure"):
+    with pytest.raises(type(error)):
         release["prepare"](ROOT, f"v{version}", destination, "a" * 40)
 
     assert not destination.exists()

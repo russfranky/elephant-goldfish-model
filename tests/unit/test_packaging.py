@@ -42,7 +42,9 @@ def test_runtime_bundle_is_complete_and_reproducible(
   for name in ("site/font.woff2", "tests/secret.txt", ".github/workflows/a.yml",
                ".agents/plugins/marketplace.json", "hooks/run.sh",
                ".claude-plugin/hooks/run.sh", "assets/private.txt",
-               "docs/experimental-host.md"):
+               "docs/experimental-host.md",
+               "docs/users/private-segment/SOUL.md",
+               "docs/users/private-segment/MEMORY.md"):
     file = source / name
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text("must not ship")
@@ -71,8 +73,12 @@ def test_runtime_bundle_is_complete_and_reproducible(
     assert "skills/egm-bootstrap/references/templates.md" in names
     assert "resources/document_standards/feature-spec-standard.md" in names
     assert "agents/design_critic.md" in names
+    assert "agents/target_user.md" in names
     assert "docs/codex.md" in names
     assert "docs/claude.md" in names
+    assert "docs/target_user.md" in names
+    assert "docs/users/_template/SOUL.md" in names
+    assert "docs/users/_template/MEMORY.md" in names
     assert "assets/icon.svg" in names
     for image in re.findall(r'<img\b[^>]*\bsrc="([^"]+)"', bundle.read("README.md").decode()):
       assert image in names, f"Unbundled README image: {image}"
@@ -86,6 +92,8 @@ def test_runtime_bundle_is_complete_and_reproducible(
     assert "assets/private.txt" not in names
     assert "docs/experimental-host.md" not in names
     assert "docs/directory.md" not in names
+    assert "docs/users/private-segment/SOUL.md" not in names
+    assert "docs/users/private-segment/MEMORY.md" not in names
     assert (".claude-plugin/plugin.json" in names) == (target == "claude")
     assert (".claude-plugin/icon.png" in names) == (target == "claude")
     assert (".claude-plugin/agents/style.md" in names) == (target == "claude")
@@ -445,6 +453,8 @@ def test_refuses_unbundled_services(source: Path, tmp_path: Path, field: str) ->
     "resources/execution_instructions.md",
     "resources/document_standards/zoom-out-standard.md",
     "docs/harnesses.md",
+    "docs/target_user.md",
+    "docs/users/_template/SOUL.md",
 ])
 def test_incomplete_source_fails_before_output(
     source: Path, tmp_path: Path, target: str, missing: str,

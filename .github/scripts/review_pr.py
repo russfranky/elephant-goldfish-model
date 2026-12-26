@@ -169,6 +169,8 @@ DEFAULT_CLAUDE_BUNDLE_GLOBS: tuple[str, ...] = (
     "docs/faq.md",
     "docs/privacy.md",
     "docs/releases.md",
+    "docs/target_user.md",
+    "docs/users/_template/*.md",
     "assets/*.svg",
     "assets/*.png",
     "docs/assets/*.svg",
@@ -246,6 +248,23 @@ class GateDecision:
   depth: str = "lite"
 
 
+def _strip_matching_quotes(value: str) -> str:
+  """Strips one pair of matching single or double quotes around a scalar."""
+  stripped = value.strip()
+  if len(stripped) >= 2 and stripped[0] == stripped[-1] and stripped[0] in "\"'":
+    return stripped[1:-1]
+  return stripped
+
+
+def _parse_bool_scalar(value: object) -> bool:
+  """Parses YAML booleans and quoted 'true'/'false' strings consistently."""
+  if isinstance(value, bool):
+    return value
+  if isinstance(value, str):
+    return _strip_matching_quotes(value).lower() == "true"
+  return False
+
+
 def _parse_config_stdlib(raw_yaml: str) -> RepoReviewConfig:
   """Parses the small subset of `.gemini/config.yaml` needed without PyYAML."""
   ignore_patterns: list[str] = []
@@ -262,19 +281,19 @@ def _parse_config_stdlib(raw_yaml: str) -> RepoReviewConfig:
       continue
     if in_ignore:
       if stripped.startswith("- "):
-        item = stripped[2:].strip().strip("\"'")
+        item = _strip_matching_quotes(stripped[2:])
         if item:
           ignore_patterns.append(item)
         continue
       in_ignore = False
     if stripped.startswith("max_review_comments:"):
+      raw_val = _strip_matching_quotes(stripped.split(":", 1)[1])
       try:
-        max_comments = max(1, int(stripped.split(":", 1)[1].strip()))
+        max_comments = max(1, int(raw_val))
       except ValueError:
         pass
     elif stripped.startswith("include_drafts:"):
-      val = stripped.split(":", 1)[1].strip().lower()
-      include_drafts = val == "true"
+      include_drafts = _parse_bool_scalar(stripped.split(":", 1)[1])
 
   return RepoReviewConfig(
       ignore_patterns=tuple(ignore_patterns),
@@ -307,7 +326,7 @@ def load_repo_config(config_path: pathlib.Path) -> RepoReviewConfig:
   return RepoReviewConfig(
       ignore_patterns=patterns,
       max_review_comments=max_comments,
-      include_drafts=bool(opened.get("include_drafts", False)),
+      include_drafts=_parse_bool_scalar(opened.get("include_drafts", False)),
   )
 
 
@@ -1728,9 +1747,14 @@ def _write_github_output(outputs: Mapping[str, str]) -> None:
   output_path = os.environ.get("GITHUB_OUTPUT")
   if not output_path:
     return
+  lines: list[str] = []
+  for key, value in outputs.items():
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", key):
+      raise ValueError(f"Invalid GITHUB_OUTPUT key: {key!r}")
+    clean_value = re.sub(r"[\r\n]+", " ", str(value)).strip()
+    lines.append(f"{key}={clean_value}\n")
   with pathlib.Path(output_path).open("a", encoding="utf-8") as handle:
-    for key, value in outputs.items():
-      handle.write(f"{key}={value}\n")
+    handle.writelines(lines)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

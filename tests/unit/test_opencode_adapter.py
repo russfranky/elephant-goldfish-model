@@ -33,7 +33,10 @@ def test_install_preserves_resources_and_native_contract(tmp_path: Path) -> None
     for directory in ("skills", "agents", "resources", "docs"):
         for source in (ROOT / directory).rglob("*"):
             if source.is_file():
-                assert (Path("bundle") / source.relative_to(ROOT)).as_posix() in identity["sha256"]
+                rel = source.relative_to(ROOT)
+                if len(rel.parts) >= 3 and rel.parts[:2] == ("docs", "users") and rel.parts[2] != "_template":
+                    continue
+                assert (Path("bundle") / rel).as_posix() in identity["sha256"]
 
     assert config["default_agent"] == "egm"
     assert config["autoupdate"] is False
@@ -237,3 +240,30 @@ def test_env_matching_destination_is_rejected(tmp_path: Path, suffix: str) -> No
     with pytest.raises(ValueError, match="read rules"):
         ADAPTER["install"](tmp_path / suffix)
     assert not list(tmp_path.iterdir())
+
+
+def test_private_user_segments_are_excluded_from_bundle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_root = tmp_path / "repo"
+    fake_root.mkdir()
+    for directory in ("skills", "agents", "resources", "docs"):
+        shutil.copytree(ROOT / directory, fake_root / directory)
+    for filename in ("plugin.json", "LICENSE", "README.md", "TESTING.md"):
+        shutil.copy2(ROOT / filename, fake_root / filename)
+    private_dir = fake_root / "docs" / "users" / "private-seg"
+    private_dir.mkdir(parents=True)
+    (private_dir / "SOUL.md").write_text("SECRET SOUL DATA", encoding="utf-8")
+    (private_dir / "MEMORY.md").write_text("SECRET MEMORY DATA", encoding="utf-8")
+
+    monkeypatch.setitem(ADAPTER["install"].__globals__, "ROOT", fake_root)
+    destination = tmp_path / "installed"
+    ADAPTER["install"](destination)
+
+    assert not (destination / "bundle/docs/users/private-seg").exists()
+    assert (destination / "bundle/docs/users/_template/SOUL.md").is_file()
+    assert (destination / "bundle/docs/users/_template/MEMORY.md").is_file()
+    identity = json.loads((destination / "installation.json").read_text(encoding="utf-8"))
+    assert not any("private-seg" in key for key in identity["sha256"])
+    assert "bundle/docs/users/_template/SOUL.md" in identity["sha256"]
+    assert "bundle/docs/users/_template/MEMORY.md" in identity["sha256"]

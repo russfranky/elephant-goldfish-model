@@ -5,13 +5,13 @@ description: Check the findings and agree on changes.
 
 ## What it does
 
-The assistant collects the review findings in `goldfish_review_report.md` and suggests a fix for each one. Findings that need your knowledge come first.
+The assistant collects the review findings in `goldfish_review_report.md` and classifies each one as `PROPOSE FIX`, `CONTEST`, `ESCALATE`, or `DECLINE` without changing the reviewer's original severity. Findings that need your knowledge (`ESCALATE`) come first.
 
 You choose what happens next:
 
 - Comment on the report to accept, reject, or question a finding.
-- Accept all the suggested fixes.
-- Go through the findings one at a time.
+- Accept all suggested fixes (`PROPOSE FIX` only; contested, escalated, and declined items are skipped).
+- Go through the findings one at a time (decisions are collected first and approved edits are applied together at the end).
 - Continue without changes.
 
 ## When to use it

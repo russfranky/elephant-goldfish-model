@@ -131,13 +131,14 @@ Goldfish reviews require fresh subagent contexts. If your agent cannot create th
 
 Target User Goldfish is an opt-in reviewer that walks your user-facing surface as one modeled user segment. It reports where that user stalls, distrusts, or leaves.
 
-It is advisory only. Severity is capped at Advisory Major, Advisory Nit, or VALIDATE. It never blocks a merge and is not in the default review stages.
+- **Advisory only**: Severity is capped at `Advisory Major` (max 5), `Advisory Nit`, or `VALIDATE`. It never becomes a `Blocker`, never blocks convergence or merges, and is excluded from the default review stages.
+- **Private by default**: `.gitignore` ignores `docs/users/*` (except `docs/users/_template/`), and plugin packagers exclude private segment folders. See [EGM data handling](docs/privacy.md#private-user-segments-target-user-goldfish).
+- **Offline validation**: Run `python3 scripts/validate_segment.py docs/users/<segment>` before a review to check structure, contamination rules, and gitignore status without echoing raw quotes.
 
 Note: `target_user` is available in this fork only. The install commands in this README point to `google/elephant-goldfish-model` upstream, which does not include it. Check out this fork and use its `agents/` and `skills/` files.
 
-Usage guide: [docs/target_user.md](docs/target_user.md)
-
-Design doc: [docs/designs/target_user_goldfish.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/target_user_goldfish.md)
+- Usage guide: [docs/target_user.md](docs/target_user.md)
+- Design doc: [docs/designs/target_user_goldfish.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/target_user_goldfish.md)
 
 ## Choose a skill
 
@@ -159,9 +160,13 @@ You can use each skill when you need it. You do not have to follow the full sequ
 
 ## Learn more
 
+- [Documentation index](docs/index.md): full guide, harness, and reference map.
 - [Getting started](docs/getting_started.md): the workflow and project layout.
 - [Setup](docs/harnesses.md): installation, agent capabilities, and known limits.
 - [Architecture](https://github.com/google/elephant-goldfish-model/blob/main/docs/designs/architecture.md): how skills and reviewers fit together.
+- [Data handling & privacy](docs/privacy.md): local data flow and private segment boundary.
+- [Security policy](https://github.com/russfranky/elephant-goldfish-model/blob/main/SECURITY.md) (fork only): runtime trust model, security boundaries, and vulnerability reporting.
+- [Developer CLI scripts](https://github.com/russfranky/elephant-goldfish-model/blob/main/scripts/README.md) (fork only): offline packaging, release, segment validation, and scenario grading.
 - [Testing](https://github.com/google/elephant-goldfish-model/blob/main/TESTING.md): checks, execution records, and verification limits.
 - [Dave Rensin’s original essay](https://medium.com/@drensin/elephants-goldfish-and-the-new-golden-age-of-software-engineering-c33641a48874): the ideas behind EGM.
 

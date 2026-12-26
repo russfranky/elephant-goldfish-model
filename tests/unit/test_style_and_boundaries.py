@@ -40,3 +40,17 @@ def test_implementation_readiness_standard_defines_file_boundary_handoff() -> No
   assert "Target Scope & File Boundary" in standard_text
   assert "repository-relative" in standard_text
   assert "Phase 5 write allowlist" in standard_text
+  assert "Verification & Rollback" in standard_text
+
+
+def test_feature_spec_standard_defines_trust_boundaries_and_resource_limits() -> None:
+  """Verifies Feature Spec standard covers trust boundaries and bounded resources."""
+  standard_text = (
+      ROOT
+      / "resources"
+      / "document_standards"
+      / "feature-spec-standard.md"
+  ).read_text(encoding="utf-8")
+  assert "Trust Boundaries & Data Handling" in standard_text
+  assert "Bounded Resources & Failure Modes" in standard_text
+

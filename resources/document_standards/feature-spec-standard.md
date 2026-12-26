@@ -37,3 +37,10 @@ The specification must detail these areas if applicable to the changes:
 *   **Alternatives Considered**: Rejected options and rationale for rejection.
 *   **Risks & Mitigations**: Identified security, scalability, or complexity
     risks.
+*   **Trust Boundaries & Data Handling**: Untrusted inputs, symlink and path
+    traversal checks, privilege or permission boundaries, secret/PII handling,
+    and external data sources.
+*   **Bounded Resources & Failure Modes**: Size, timeout, memory, and cost caps;
+    partial-failure recovery; and explicit fail-closed defaults on missing or
+    malformed state.
+

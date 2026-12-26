@@ -8,6 +8,17 @@ An Expert Goldfish asks: is this spec clear and buildable? Target User asks: doe
 
 It is a model, not a person. It never claims to be human.
 
+### At a glance
+
+| Property | Value |
+| :--- | :--- |
+| Role | Opt-in modeled user-segment reviewer (fork only) |
+| Default status | Not included in default review stages (`egm-review`) |
+| Severity cap | `Advisory Major` (max 5 per session), `Advisory Nit`, or `VALIDATE` (never `Blocker`) |
+| Convergence impact | Never blocks clean rounds or merges |
+| Required inputs | User-facing surface + one `SOUL.md` / `MEMORY.md` pair |
+| Privacy boundary | Gitignored (`docs/users/*`, except `_template/`) and excluded from packaged bundles |
+
 ### When to use it
 
 - Before shipping a new user-facing surface (BRAINSTORM mode).
@@ -47,9 +58,20 @@ Fill guidance:
 
 Privacy and gitignore:
 
-- Real pairs stay out of git. `.gitignore` covers `docs/users/*/SOUL.md` and `MEMORY.md` except `_template`.
+- Real pairs stay out of git. `.gitignore` ignores everything under `docs/users/*` except `docs/users/_template/`.
+- Packaging scripts (`scripts/pack_plugin.py` and `adapters/opencode/install.py`) exclude private `docs/users/<segment>/` folders from built archives and local installs.
 - Never upload raw pairs.
 - Reports use the segment label only.
+
+## Validate a segment pair
+
+Run the offline validator before invoking `target_user` (it reports only file names, line numbers, and categories, never raw user quotes):
+
+```sh
+python3 scripts/validate_segment.py docs/users/<segment>
+```
+
+It checks required `SOUL.md` and `MEMORY.md` sections, unfilled `<placeholder>` markers, team-rationale or prior-review contamination in `MEMORY.md`, and that the segment files are gitignored and untracked. Delete the template `Rules` block at the top of your copied `MEMORY.md` after filling it out, or the validator will flag its example words.
 
 ## Run a review
 
@@ -107,12 +129,21 @@ Example finding line (invented for illustration only):
 [Advisory Major] stall | "Connect your billing account to continue" | none | user hesitates and reads the rest of the page before deciding
 ```
 
-Elephant answers each finding: accept, reject with reason, or promote to VALIDATE.
+### Resolution mapping (`egm-resolve`)
+
+Elephant answers each finding, mapped deterministically into `egm-resolve` categories (never `Blocker`, never blocking convergence in `egm-review-loop`):
+
+| Target User decision | `egm-resolve` category | Behavior |
+| :--- | :--- | :--- |
+| `accept` | `PROPOSE FIX` | Included in `auto accept` when a concrete edit is proposed |
+| `reject with reason` | `CONTEST` or `DECLINE` | `CONTEST` with checkable evidence, or `DECLINE` for an advisory Nit |
+| `promote to VALIDATE` | `ESCALATE` | Prompts a concrete, falsifiable real-user test; never auto-applied |
 
 ## Limits
 
 - Advisory only. Severity is capped at Advisory Major, Advisory Nit, or VALIDATE. Never Blocker. Never gates a merge.
 - Max 5 Advisory Major findings per session.
+- Reported risks in synthetic-persona research (motivating advisory caps rather than proven universal rates): published evaluations report memory-context acquiescence/sycophancy, variance collapse across simulated participants, and preference sign-flipping against human baselines (see [Synthetic User Bias, Synthers AI, 2026](https://synthers.ai/blog/synthetic-user-bias/) and [Whose Personae?, arXiv:2512.00461](https://arxiv.org/html/2512.00461v1)). Treat every finding as a hypothesis to test, not a population percentage or conversion forecast. Every `VALIDATE` finding must state a concrete, falsifiable real-user validation question or observable behavioral test.
 - Evidence is honest but limited. Two pre-registered runs, same model in all arms, blind judged, rubric written before outputs were read. The segment was a developer using an AI coding assistant to write specs.
 - Four unique Target findings were human-confirmed real across two surfaces, passing a cumulative 3-finding gate set before the runs.
 - Noise caveat: per-run increment over noise is unproven. Target unique findings equaled the no-persona noise arm in both runs.
@@ -128,4 +159,4 @@ Elephant answers each finding: accept, reject with reason, or promote to VALIDAT
 
 - Design doc: [designs/target_user_goldfish.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/designs/target_user_goldfish.md)
 - Persona: [agents/target_user.md](../agents/target_user.md)
-- Templates: [users/_template/SOUL.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/users/_template/SOUL.md) and [users/_template/MEMORY.md](https://github.com/russfranky/elephant-goldfish-model/blob/main/docs/users/_template/MEMORY.md)
+- Templates: [users/_template/SOUL.md](users/_template/SOUL.md) and [users/_template/MEMORY.md](users/_template/MEMORY.md)

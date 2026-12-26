@@ -21,10 +21,27 @@ When the user asks to detect drift across all designs or a set of READMEs, the
 goal is to identify all instances where the codebase has diverged or failed to
 implement the specifications described by those designs or READMEs.
 
+## Execution Constraints
+
+*   **Strict Read-Only Audit**: Do not edit source code or design documents
+    during drift reporting. The human chooses whether to update the document or
+    the code.
+*   **Artifact-First Delivery**: Write `{YYYY-MM-DD}_DRIFT_REPORT.md` in the
+    working directory or configured `EGM artifact directory` (see
+    [harnesses.md](../../docs/harnesses.md#artifact-directory)). Share its path
+    and highlight up to 3 highest-severity divergences in chat; do not dump the
+    full report inline.
+
+## Workflow
+
 1.  **Check Input**: Verify a directory containing design documents or READMEs
     is provided. If not provided, ask the user to specify the target directory.
-2.  **List Documents**: List all files in the design directory.
-3.  **Analyze**: For EACH design document:
+2.  **List & Prioritize Documents**: List Markdown files in the target
+    directory, skipping index/navigation files (`README.md` inside
+    `docs/designs/`, `SITEMAP.md`) and non-Markdown files unless explicitly
+    targeted. When auditing large folders and Git history is available, order
+    recently modified designs and referenced code first.
+3.  **Analyze**: For EACH design document sequentially:
 
     *   **Contextualize**: Read the design document. Identify the intent,
         proposed changes, and specific filenames/symbols mentioned.
@@ -33,38 +50,42 @@ implement the specifications described by those designs or READMEs.
         locate the relevant classes, functions, or API endpoints mentioned in
         the doc. Prompt the user to add missing links to the document to make
         future detection cheaper.
-    *   **Verify**: Read the current state of those source files.
-    *   **Detect Drift**: Compare the design vs. reality. Look specifically for:
-        *   Missing Features: Logic described in the doc but absent in the code.
-        *   Incomplete Models: Dataclasses/Classes/Structs/Protos missing fields
-            specified in the design.
-        *   Logic Shortcuts: Hardcoded values where dynamic logic was planned.
-        *   Architectural Divergence: Implementation using different
+    *   **Self-Verify**: Re-read the current state of those source files before
+        reporting a missing feature, shortcut, or stale reference. Never infer
+        drift from filenames, directory names, or memory alone.
+    *   **Detect Drift**: Compare the design vs. reality. Classify every
+        divergence as `[High | Medium | Low] <Category>` using these categories:
+        *   `Missing Feature`: Logic described in the doc but absent in code.
+        *   `Incomplete Model`: Dataclasses/Classes/Structs/Protos missing
+            fields specified in the design.
+        *   `Logic Shortcut`: Hardcoded values where dynamic logic was planned.
+        *   `Architectural Divergence`: Implementation using different
             patterns/libraries than proposed.
-    *   **Filter**: Report ONLY the differences. Do not describe what is working
-        or what matches. If the code matches the design perfectly, output "No
-        drift detected."
+        *   `Stale Reference`: Doc cites files, flags, functions, or behavior
+            renamed, removed, or replaced in code.
+    *   **Evidence-Anchored Citations**: Every divergence must cite both
+        `Doc: <section/line>` and `Code: <file:line/symbol>` (or `absent`).
+    *   **Filter**: Report ONLY verified differences. Do not describe what is
+        working or what matches. If the code matches the design, output
+        `"No drift detected."`
 
 4.  **Report**: Produce a single report listing all discrepancies found.
 
-    *   Append the analysis for each file to `{YYYY-MM-DD}_DRIFT_REPORT.md`
-        using your file-writing tool.
+    *   Write or append the analysis for each file to
+        `{YYYY-MM-DD}_DRIFT_REPORT.md` using your file-writing tool.
     *   Strict Format:
 
         ```markdown
         ## <DESIGN_DOC_NAME>
 
-        <Bulleted list of specific divergences found>
-        <Or "No drift detected">
+        * `[High | Medium | Low] <Category>` | Doc: `<section/line>` | Code: `<file:line/symbol>` | <one-sentence divergence>
+        <!-- Or "No drift detected." -->
         ```
 
 5.  **Guidance**
 
-    -   Be rigorous. If a design doc mentions a specific object, field or file
-        name and the code doesn't have it, that is a reportable drift. Double
-        check for coverage. If there is some part of the logic that is not
-        referenced in a design or README, this is a reportable drift.
-    -   Read files liberally to ensure you are looking at the current state
-        of the code, not relying on memory.
-    -   Process the files sequentially to ensure the tool output buffer doesn't
-        overflow.
+    -   Be rigorous. If a design doc mentions a specific object, field, or file
+        name as current state and the code doesn't have it, that is a reportable
+        drift. Check the reverse too: flag core runtime logic missing from its
+        design or README.
+    -   Process the files sequentially to keep tool output bounded.

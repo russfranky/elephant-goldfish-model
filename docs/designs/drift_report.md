@@ -60,36 +60,39 @@ sequenceDiagram
 
 ### Drift Detection Heuristics
 
-The drift skill audits code against four core divergence categories:
+The drift skill audits code against five core divergence categories:
 
 | Divergence Category | Description | Example Reportable Drift |
 | :------------------ | :---------- | :----------------------- |
-| **Missing Features** | Logic or components described in the design but completely absent in source code. | A scheduled cleanup task specified in the design doc was never implemented in the service binary. |
-| **Incomplete Models** | Structs, schemas, dataclasses, or classes missing fields specified in the design. | A model schema in the design defines 5 fields, but the code implementation only has 3. |
-| **Logic Shortcuts** | Hardcoded values, mock fallbacks, or bypasses where dynamic logic was designed. | A dynamic quota lookup was designed, but the code uses a hardcoded constant `DEFAULT_QUOTA = 100`. |
+| **Missing Feature** | Logic or components described in the design but completely absent in source code. | A scheduled cleanup task specified in the design doc was never implemented in the service binary. |
+| **Incomplete Model** | Structs, schemas, dataclasses, or classes missing fields specified in the design. | A model schema in the design defines 5 fields, but the code implementation only has 3. |
+| **Logic Shortcut** | Hardcoded values, mock fallbacks, or bypasses where dynamic logic was designed. | A dynamic quota lookup was designed, but the code uses a hardcoded constant `DEFAULT_QUOTA = 100`. |
 | **Architectural Divergence** | Code implemented using different design patterns, frameworks, or dependencies than planned. | The design specified using gRPC service endpoints, but the implementation uses custom HTTP handlers. |
+| **Stale Reference** | Doc cites files, flags, functions, or behavior renamed, removed, or replaced in code. | A design doc references a removed CLI flag or renamed module path. |
 
 --------------------------------------------------------------------------------
 
 ### Execution Protocol
 
 1.  **Intake & Discovery**: Identifies target design folder (`docs/designs/`)
-    or package tree (`README.md`).
-2.  **Sequential Processing**: Audits documents one-by-one to prevent tool
-    buffer overflows and context degradation.
+    or package tree (`README.md`), skipping index/navigation files (`README.md`
+    inside `docs/designs/`, `SITEMAP.md`) and ordering recently modified files
+    first when Git history is available.
+2.  **Sequential Processing**: Audits documents one-by-one in strict read-only
+    mode to prevent tool buffer overflows and context degradation.
 3.  **Source Grounding**: Resolves referenced classes, endpoints, and files via
     code search and file viewing tools. If a document references unlinked symbols,
     the report prompts the engineer to add explicit links for cheaper future scans.
-4.  **Difference Filtering**: Reports **ONLY** actionable discrepancies. If the
+4.  **Difference Filtering**: Reports **ONLY** verified discrepancies. If the
     implementation matches the design completely, it outputs `"No drift detected."`
 5.  **Artifact Output**: Formats all results into `{YYYY-MM-DD}_DRIFT_REPORT.md`
-    using strict markdown headings:
+    (in the working directory or configured `EGM artifact directory`) using
+    strict markdown headings and `Doc:`/`Code:` evidence anchors:
 
     ```markdown
     ## <DESIGN_DOC_NAME>
 
-    * [Divergence item 1 with file:line reference]
-    * [Divergence item 2]
+    * `[High | Medium | Low] <Category>` | Doc: `<section/line>` | Code: `<file:line/symbol>` (or `absent`) | <one-sentence divergence>
     <!-- Or "No drift detected." -->
     ```
 
@@ -115,8 +118,8 @@ The drift detection skill is implemented across the following files:
 | File Path | Type | Purpose & Reason for Existence |
 | :-------- | :--- | :----------------------------- |
 | `skills/egm-drift-report/SKILL.md` | Skill Definition | Implements `/egm-drift-report` sequential document scanner, divergence heuristics analyzer, and report generator. |
-| `skills/egm-drift-report/TEST.md` | Test Plan | Points to `pytest tests/unit` and `TESTING.md` (frontmatter and link checks); no drift-specific tests. |
-| `skills/egm-drift-report/test_scenarios.yaml` | Evaluation Scenario | Single `detect_all_drift` scenario with a broad `required_pattern` assertion; `tests/unit/test_scenario_coverage.py` validates structure, but no in-repo runner executes the assertion. |
+| `skills/egm-drift-report/TEST.md` | Test Plan | Protocol verification checklist and offline scenario audit command. |
+| `skills/egm-drift-report/test_scenarios.yaml` | Evaluation Scenario | Drift-detection scenarios with positive and negative assertions; validated by `tests/unit/test_scenario_coverage.py` and audited, exported, and deterministically graded offline via `scripts/eval_scenarios.py`. |
 
 ## References
 

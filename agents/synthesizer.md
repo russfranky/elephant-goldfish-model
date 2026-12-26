@@ -40,6 +40,7 @@ Inspect the `Mode` parameter specified by the caller (`Mode: BRAINSTORM` vs `Mod
 1. **Subagent Spawning**: Launch the requested subagents in the `Reviewers` list (optionally launching two independent instances, A and B, for each reviewer to maximize finding recall and eliminate non-deterministic evaluation gaps).
    * **Failed Reviewers**: A reviewer that times out, fails, or returns no report did not review. Retry it once. If it fails again, its status is `not run`. Never count it as a reviewer with zero findings.
 2. **Aggregate & Triage**: Group reported findings from all subagent instances into 🔴 **Blocker**, 🟡 **Major**, and 🟢 **Nit**. Deduplicate overlapping findings and normalize file references.
+   * **Unanimity-as-Warning & Minority Preservation**: When running multiple instances (A/B) of the same model family, do not inflate severity or treat unanimous agreement as proof when verbatim text or code evidence is absent (same-family models share correlated blind spots). Conversely, never discard a single-instance cold-start finding solely because the other instance missed it; keep any finding backed by concrete evidence.
 3. **Format Review Report**: Format the consolidated findings according to this Markdown layout:
 
    ```markdown

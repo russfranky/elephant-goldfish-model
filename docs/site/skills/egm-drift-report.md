@@ -5,7 +5,7 @@ description: Compare documents with the current source code.
 
 ## What it does
 
-The assistant reads each design document or README in a folder and compares it with the code. It reports only the differences: features that are missing, parts that are incomplete, and places where the code uses a different approach.
+The assistant performs a read-only audit of each design document or README in a folder (skipping index files like `README.md` inside `docs/designs/` and `SITEMAP.md`) against the current source code. It never edits code or documents during the audit. It reports only verified differences across five categories: missing features, incomplete models, logic shortcuts, architectural divergence, and stale references.
 
 ## When to use it
 
@@ -13,7 +13,7 @@ Use Check for drift after implementation.
 
 ## What you get
 
-A dated report file that lists the differences for each document. A document with no differences shows "No drift detected."
+A dated report file listing each difference with its severity (`High`, `Medium`, or `Low`), category, and `Doc:` / `Code:` evidence anchors. A document with no differences shows "No drift detected."
 
 ## Example
 
